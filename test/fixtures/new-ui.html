@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture: new Files changed page</title>
+    <!--
+      A stand-in for GitHub's signed-in React "Files changed" page, built from the DOM facts we know:
+      tree items are li[role=treeitem] whose id is the full path (directories carry aria-expanded),
+      each file's diff is div[role=region][id="diff-<sha256(path)>"] inside a PullRequestDiffsList
+      diffEntry wrapper, the Viewed toggle is button[aria-pressed], and the progress widget is a
+      ViewedFileProgress container followed by an .sr-only "X of Y files viewed".
+      Every state change re-renders with fresh nodes, like React replacing subtrees.
+      Query params: ?single=1 single file mode (Previous/Next file buttons), ?notree=1 no file tree.
+    -->
+    <style>
+      body { font: 14px -apple-system, sans-serif; margin: 0; }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      header { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-bottom: 1px solid #ddd; }
+      .layout { display: flex; gap: 16px; padding: 16px; }
+      .sidebar { width: 280px; flex-shrink: 0; }
+      .main { flex: 1; min-width: 0; }
+      ul[role="tree"], ul[role="group"] { list-style: none; margin: 0; padding-left: 12px; }
+      .PullRequestDiffsList-module__diffEntry--Xy12a { border: 1px solid #ddd; border-radius: 6px; margin-bottom: 16px; }
+      [data-diff-header-wrapper] { display: flex; justify-content: space-between; padding: 8px; background: #f6f8fa; }
+      .DiffFileHeader-module__path--q1 { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ViewedFileProgress-module__ProgressContainer--h7 { display: inline-flex; gap: 4px; align-items: center; }
+      .ring { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #1f883d; }
+      pre { margin: 0; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const SINGLE = params.has('single');
+      const NOTREE = params.has('notree');
+      const FILES_PATH = location.pathname;
+      const files = [
+        { path: 'src/components/Button.test.tsx' },
+        { path: 'src/components/Button.tsx', viewed: true },
+        { path: 'src/utils/__tests__/format.spec.tsx' },
+        { path: 'src/utils/format.ts' },
+        { path: 'src/app.test.ts' },
+        { path: 'src/app.ts', oldPath: 'src/main.ts' },
+      ];
+      const state = { current: 0, onFiles: true };
+      window.__fixture = { files, state, render: () => render() };
+
+      async function sha(s) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+        return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+      const h = (tag, attrs = {}, ...kids) => {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+          else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+        }
+        e.append(...kids);
+        return e;
+      };
+
+      function buildTree() {
+        const root = { children: new Map() };
+        for (const f of files) {
+          const parts = f.path.split('/');
+          let node = root;
+          parts.forEach((part, i) => {
+            const p = parts.slice(0, i + 1).join('/');
+            if (!node.children.has(part)) node.children.set(part, { path: p, file: i === parts.length - 1 ? f : null, children: new Map() });
+            node = node.children.get(part);
+          });
+        }
+        const renderNode = (node, level) => {
+          if (node.file) {
+            return h('li', { role: 'treeitem', id: node.path, 'aria-level': level },
+              h('div', { class: 'TreeView-item-content' }, h('a', { href: `#diff-${node.file.sha}` }, node.path.split('/').pop())));
+          }
+          return h('li', { role: 'treeitem', id: node.path, 'aria-level': level, 'aria-expanded': 'true' },
+            h('div', { class: 'TreeView-item-content' }, node.path.split('/').pop() + '/'),
+            h('ul', { role: 'group' }, ...[...node.children.values()].map((c) => renderNode(c, level + 1))));
+        };
+        return h('ul', { role: 'tree', 'aria-label': 'File Tree' }, ...[...root.children.values()].map((c) => renderNode(c, 1)));
+      }
+
+      function diffEntry(f) {
+        const headerId = `heading-${f.sha.slice(0, 8)}`;
+        const display = f.oldPath ? `${f.oldPath} → ${f.path}` : f.path;
+        return h('div', { class: 'PullRequestDiffsList-module__diffEntry--Xy12a' },
+          h('div', { role: 'region', id: `diff-${f.sha}`, 'aria-labelledby': headerId },
+            h('div', { 'data-diff-header-wrapper': true, class: 'DiffFileHeader-module__container--a1' },
+              h('h3', { id: headerId, class: 'DiffFileHeader-module__path--q1' }, h('a', { href: `#diff-${f.sha}` }, '‎' + display + '‎')),
+              h('button', {
+                type: 'button',
+                'aria-pressed': f.viewed ? 'true' : 'false',
+                class: 'MarkAsViewedButton-module__x',
+                onclick: () => { f.viewed = !f.viewed; render(); },
+              }, f.viewed ? 'Viewed' : 'Not Viewed')),
+            h('pre', {}, `+ changes in ${f.path}`)));
+      }
+
+      function render() {
+        const app = document.getElementById('app');
+        app.textContent = '';
+        const viewed = files.filter((f) => f.viewed).length;
+        const nav = SINGLE
+          ? [
+              h('button', { type: 'button', 'aria-label': 'Previous file', disabled: state.current === 0, onclick: () => { state.current--; render(); } }, '↑'),
+              h('button', { type: 'button', 'aria-label': 'Next file', disabled: state.current === files.length - 1, onclick: () => { state.current++; render(); } }, '↓'),
+            ]
+          : [];
+        app.append(
+          h('header', {},
+            h('a', { href: '#', id: 'to-conversation', onclick: (e) => { e.preventDefault(); history.pushState({}, '', FILES_PATH.replace(/\/files$/, '')); state.onFiles = false; render(); } }, 'Conversation'),
+            h('a', { href: '#', id: 'to-files', onclick: (e) => { e.preventDefault(); history.pushState({}, '', FILES_PATH + location.search); state.onFiles = true; render(); } }, 'Files changed'),
+            h('div', { class: 'toolbar-progress' },
+              h('div', { class: 'ViewedFileProgress-module__ProgressContainer--h7' }, h('span', { class: 'ring' }), h('span', {}, `${viewed} / ${files.length}`)),
+              h('span', { class: 'sr-only' }, `${viewed} of ${files.length} files viewed`)),
+            ...nav,
+            h('button', { type: 'button', id: 'rerender', onclick: () => render() }, 'Re-render')));
+        if (!state.onFiles) {
+          app.append(h('main', { class: 'main' }, 'Conversation tab'));
+          return;
+        }
+        const shown = SINGLE ? [files[state.current]] : files;
+        app.append(
+          h('div', { class: 'layout' },
+            NOTREE ? '' : h('nav', { class: 'sidebar' }, h('div', { class: 'tree-scroll' }, buildTree())),
+            h('div', { class: 'main' }, h('div', { 'data-testid': 'progressive-diffs-list' }, ...shown.map(diffEntry)))));
+      }
+
+      Promise.all(files.map(async (f) => (f.sha = await sha(f.path)))).then(render);
+    </script>
+  </body>
+</html>

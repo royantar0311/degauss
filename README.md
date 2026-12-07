@@ -1,0 +1,110 @@
+# 🧹 PR Deslop
+
+A small Chrome extension that de-slops GitHub pull request reviews: on a PR's **Files changed** page it
+hides test files, so you read the code first.
+
+![Classic Files changed page with the test file hidden](docs/classic-hidden.png)
+
+- **Test files are hidden by default**: gone from the file tree (folders that only held tests go too)
+  and from the diffs.
+- **A summary at the top of the file tree**, e.g. `🧹 3 test files hidden · Show`. **Show** brings
+  them back for this PR in this tab (it survives a reload); **Hide** puts them away again.
+- **Toolbar popup**: the same Show/Hide for the current page, plus a global on/off switch.
+- **Viewed counter**: GitHub's `X / Y files viewed` can't reach 100% while tests are hidden, so it is
+  replaced with one that counts only the files you can see, plus `· N tests hidden`. Hover it for
+  GitHub's own numbers. Hidden test files are not marked Viewed on GitHub unless you turn that on.
+- **Single file mode** (GitHub's new Files changed page shows one file at a time on big PRs, with
+  Previous/Next file buttons): landing on a hidden test file skips on to the next non-test file in
+  the direction you were going. If there is none in that direction you get a
+  `Test file hidden · Show test files · Skip` notice instead of a blank screen.
+- **Configurable patterns** on the options page.
+
+Works on both GitHub pages: the classic server-rendered one and the new React one (signed in), on
+`/pull/<n>/files` and `/pull/<n>/changes`, including commit ranges (`/files/<sha>..<sha>`), and
+when you get there by clicking around inside GitHub rather than loading the URL.
+
+## Install
+
+1. Get this folder onto your machine (clone it, or use it where it is).
+2. Open `chrome://extensions` in Chrome.
+3. Turn on **Developer mode** (top right).
+4. Click **Load unpacked** and pick the **`extension`** folder inside this repository
+   (`pr-deslop/extension`, the one with `manifest.json`).
+5. Optional: click the puzzle-piece icon in the toolbar and pin **PR Deslop**.
+
+After pulling changes, click the reload arrow on the PR Deslop card in `chrome://extensions`, then
+reload the GitHub tab.
+
+## Settings
+
+Right-click the toolbar icon → **Options**, or use the link in the popup.
+
+### Test file patterns
+
+One glob per line; lines starting with `#` are comments. Defaults:
+
+```
+*.spec.ts
+*.spec.tsx
+*.test.ts
+*.test.tsx
+```
+
+| Pattern | Matches |
+| --- | --- |
+| `*.test.ts` | No `/`: matched against the file name, in any folder |
+| `**/__snapshots__/**` | `**` spans any number of folders: every file under any `__snapshots__` folder |
+| `test/**` | Has a `/`: matched from the repository root |
+| `e2e/*.ts` | `*` and `?` never cross a `/`: `e2e/login.ts` but not `e2e/a/login.ts` |
+| `*.{spec,test}.{ts,tsx}` | `{a,b}` matches either |
+
+The options page has a box to try a path against your patterns.
+
+### Other options
+
+- **Hide test files**: the global switch (also in the popup).
+- **Replace GitHub's "files viewed" counter**: on by default.
+- **Mark hidden test files as Viewed on GitHub**: off by default. When on, PR Deslop clicks GitHub's
+  Viewed toggle for hidden test files that are loaded on the page. This changes your review state on
+  GitHub. In single file mode only test files GitHub has rendered can be marked.
+- **Single file mode**: skip hidden test files (default), or stop on them with a notice.
+
+## How it works
+
+- Each file's diff on GitHub has the id `diff-<sha256 of the file path>`. PR Deslop reads file paths
+  from the file tree (classic: `data-filterable-item-text`; new page: the tree item ids, which are the
+  paths), from `data-file-path`/`data-tagsearch-path` on classic diffs, and, when there is no tree,
+  from the diff headers (a candidate path only counts if its SHA-256 equals the diff's id, so display
+  text like `old → new` renames is handled safely).
+- Hiding is one injected stylesheet with rules keyed on those ids, so it survives React re-rendering
+  the page. A debounced `MutationObserver` keeps it, the summary, the counter and the single-file
+  notice in step as GitHub loads more diffs or you navigate.
+- The content script is registered for all of `github.com` because GitHub navigates without page
+  loads (e.g. from the PR list to Files changed); everywhere else it only watches the URL.
+- Permissions: `storage` (your settings) only. Nothing is sent anywhere.
+
+GitHub changes its markup now and then. If something stops being hidden, the selectors live at the
+top of [`extension/src/content.js`](extension/src/content.js).
+
+## Development
+
+```bash
+bun install          # Playwright, for the tests
+bun run test         # all three suites below
+```
+
+- `bun run test:unit`: the glob matcher.
+- `bun run test:fixture`: loads the extension in Chromium and runs it against
+  [`test/fixtures/new-ui.html`](test/fixtures/new-ui.html), a stand-in for the signed-in React page
+  (tree ids, diff regions and wrappers, Viewed buttons, the progress widget, React-style re-renders,
+  single file mode with Previous/Next buttons). It is served at a `github.com` URL through Playwright
+  routing.
+- `bun run test:smoke`: loads the extension against a live PR on the classic page (signed out:
+  [vercel/next.js#102895](https://github.com/vercel/next.js/pull/102895/files)) and checks hide, Show,
+  Hide, reload and soft navigation. Writes `docs/classic-*.png`.
+
+Set `HEADED=1` to watch a run. `scripts/make-icons.mjs` regenerates the icons.
+
+| Classic page, tests shown | New page (fixture), single file mode notice |
+| --- | --- |
+| ![Classic page with tests shown](docs/classic-shown.png) | ![Single file mode notice](docs/single-file-placeholder.png) |

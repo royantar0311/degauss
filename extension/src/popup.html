@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PR Deslop</title>
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      body { width: 280px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+      #status { min-height: 20px; }
+      #toggle-page { width: 100%; }
+      footer { display: flex; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>🧹 PR Deslop</h1>
+    <div id="status" class="muted">Checking this tab…</div>
+    <button id="toggle-page" type="button" hidden></button>
+    <label class="switch">
+      <span>Hide test files on GitHub</span>
+      <input id="enabled" type="checkbox" />
+    </label>
+    <footer>
+      <a href="#" id="options">Test patterns &amp; settings…</a>
+    </footer>
+    <script src="patterns.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

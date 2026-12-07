@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PR Deslop settings</title>
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      body { padding: 32px 16px; }
+      main { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+      h1 { font-size: 20px; }
+      h2 { font-size: 14px; margin: 0 0 6px; }
+      section { display: flex; flex-direction: column; gap: 8px; }
+      textarea {
+        width: 100%;
+        min-height: 160px;
+        padding: 8px;
+        font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: var(--fg);
+        background: var(--subtle);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        resize: vertical;
+      }
+      input[type="text"] {
+        flex: 1;
+        min-width: 0;
+        padding: 5px 8px;
+        font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: var(--fg);
+        background: var(--subtle);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+      }
+      code { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--subtle); padding: 1px 4px; border-radius: 4px; }
+      .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+      .check input { margin-top: 3px; accent-color: #1f883d; }
+      .check small { display: block; color: var(--muted); }
+      #tester-result.yes { color: var(--success); }
+      #tester-result.no { color: var(--muted); }
+      #saved { color: var(--success); }
+      ul { margin: 0; padding-left: 20px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>🧹 PR Deslop settings</h1>
+
+      <section>
+        <h2>Test file patterns</h2>
+        <div class="muted">One glob per line; lines starting with <code>#</code> are comments.</div>
+        <ul class="muted">
+          <li>A pattern without <code>/</code> matches the file name anywhere: <code>*.test.ts</code></li>
+          <li><code>*</code> and <code>?</code> stay inside one folder; <code>**</code> spans any depth: <code>**/__snapshots__/**</code></li>
+          <li>A pattern with <code>/</code> matches from the repository root: <code>test/**</code>, <code>e2e/*.ts</code></li>
+          <li><code>{a,b}</code> matches either: <code>*.{spec,test}.{ts,tsx}</code></li>
+        </ul>
+        <textarea id="patterns" spellcheck="false" aria-label="Test file patterns"></textarea>
+        <div class="row">
+          <input id="tester" type="text" placeholder="Try a path, e.g. src/app/user.spec.ts" aria-label="Path to test" />
+          <span id="tester-result" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section>
+        <h2>Behaviour</h2>
+        <label class="check">
+          <input id="enabled" type="checkbox" />
+          <span>Hide test files<small>Also available from the toolbar button.</small></span>
+        </label>
+        <label class="check">
+          <input id="replaceViewedCounter" type="checkbox" />
+          <span>Replace GitHub’s “files viewed” counter<small>Counts only the files you can see, plus “· N tests hidden”. Hover it for GitHub’s own numbers.</small></span>
+        </label>
+        <label class="check">
+          <input id="autoMarkViewed" type="checkbox" />
+          <span>Mark hidden test files as Viewed on GitHub<small>Clicks GitHub’s “Viewed” toggle for hidden test files that are loaded on the page. This changes your review state on GitHub. In single file mode only test files GitHub has rendered can be marked.</small></span>
+        </label>
+      </section>
+
+      <section>
+        <h2>Single file mode</h2>
+        <div class="muted">On big pull requests GitHub may show one file at a time with Previous/Next file buttons. When it lands on a hidden test file:</div>
+        <label class="check">
+          <input type="radio" name="singleFileMode" value="skip" />
+          <span>Skip to the next non-test file in the direction you were going</span>
+        </label>
+        <label class="check">
+          <input type="radio" name="singleFileMode" value="placeholder" />
+          <span>Show a “test file hidden” notice with Show and Skip buttons</span>
+        </label>
+      </section>
+
+      <div class="row">
+        <button id="save" class="primary" type="button">Save</button>
+        <button id="reset" type="button">Restore defaults</button>
+        <span id="saved" aria-live="polite"></span>
+      </div>
+    </main>
+    <script src="patterns.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>
