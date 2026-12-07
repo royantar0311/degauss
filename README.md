@@ -91,9 +91,10 @@ The options page has a box to try a path against your patterns.
   notice in step as GitHub loads more diffs or you navigate.
 - The content script is registered for all of `github.com` because GitHub navigates without page
   loads (e.g. from the PR list to Files changed); everywhere else it only watches the URL.
-- The description bar looks for the description's markdown (`[id^="pullrequest-"] .js-comment-body`
-  on the classic page, `[data-testid="issue-body"] [data-testid="markdown-body"]` on React pages,
-  else the first top-level `.markdown-body` on the page) and inserts itself right above it.
+- The description bar looks for the description's markdown: on the new React Overview tab, the
+  `.markdown-body` inside the `<section>` labelled "Description"; on the classic page,
+  `[id^="pullrequest-"] .js-comment-body`; else the first top-level `.markdown-body` outside file
+  diffs. It inserts itself right above it.
 - Permissions: `storage` (your settings, and which PR descriptions you collapsed) only. Nothing is
   sent anywhere.
 
@@ -114,7 +115,8 @@ bun run test         # all the suites below
   single file mode with Previous/Next buttons). It is served at a `github.com` URL through Playwright
   routing.
 - `bun run test:description`: the description collapse bar, against
-  [`test/fixtures/overview.html`](test/fixtures/overview.html) (React-style markup) and a live PR with
+  [`test/fixtures/overview.html`](test/fixtures/overview.html) (the React Overview tab's markup) and a
+  live PR with
   a long description ([vercel/next.js#102674](https://github.com/vercel/next.js/pull/102674)).
 - `bun run test:smoke`: loads the extension against a live PR on the classic page (signed out:
   [vercel/next.js#102895](https://github.com/vercel/next.js/pull/102895/files)) and checks hide, Show,

@@ -4,26 +4,31 @@
     <meta charset="utf-8" />
     <title>Fixture: pull request overview</title>
     <!--
-      Stand-in for a React pull request Overview / Conversation page. The description uses the
-      markup GitHub's React issue pages use today: [data-testid="issue-body"] around a
-      [data-testid="markdown-body"].markdown-body. ?short=1 gives a short description.
-      window.__fixture.rerender() replaces the description with fresh nodes, like React.
+      Stand-in for GitHub's signed-in React pull request Overview tab, copied from the real markup
+      (Dec 2026): everything sits inside #diff-comparison-viewer-container, and the description is
+      the .markdown-body inside <section aria-labelledby> whose label reads "Description" (class
+      names are hashed CSS modules). Comments are .markdown-body blocks outside that section.
+      ?short=1 gives a short description. window.__fixture.rerender() replaces the description with
+      fresh nodes, like React.
     -->
     <style>
       body { font: 14px/1.5 -apple-system, sans-serif; margin: 0; }
       main { max-width: 900px; margin: 0 auto; padding: 24px 16px 600px; }
       .commentBorder { border: 1px solid #d1d9e0; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
       .markdown-body p { margin: 0 0 12px; }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     </style>
   </head>
   <body>
     <main>
-      <h1>Make the widgets faster #7</h1>
-      <div id="desc-slot"></div>
-      <ol id="issue-timeline">
-        <li class="commentBorder"><div data-testid="markdown-body" class="markdown-body"><p>LGTM, ship it.</p></div></li>
-        <li class="commentBorder"><div data-testid="markdown-body" class="markdown-body"><p>One nit about naming.</p></div></li>
-      </ol>
+      <div id="diff-comparison-viewer-container">
+        <h1>Make the widgets faster #7</h1>
+        <div class="d-flex gap-4 flex-column" data-telemetry-action="pull_requests.conversation.region">
+          <div id="desc-slot"></div>
+          <div class="commentBorder"><div class="markdown-body safe-html-box__Uwc6Al"><p>LGTM, ship it.</p></div></div>
+          <div class="commentBorder"><div class="markdown-body safe-html-box__Uwc6Al"><p>One nit about naming.</p></div></div>
+        </div>
+      </div>
     </main>
     <script>
       const SHORT = new URLSearchParams(location.search).has('short');
@@ -31,11 +36,12 @@
       const html = SHORT ? para(1) : Array.from({ length: 40 }, (_, i) => para(i + 1)).join('');
       function render() {
         document.getElementById('desc-slot').innerHTML = `
-          <div id="issue-body-viewer" data-testid="issue-body-viewer" class="commentBorder">
-            <div data-testid="issue-body" class="react-issue-body">
-              <div data-testid="markdown-body" class="markdown-body"><div class="markdown-body safe-html-box">${html}</div></div>
-            </div>
-          </div>`;
+          <section tabindex="-1" class="container__qcj0r_ commentBorder" aria-labelledby="_r_l_">
+            <h2 id="_r_l_" class="sr-only">Description</h2>
+            <div class="card__qXAw2H"><div class="body__fphukB"><div class=""><div tabindex="-1">
+              <div class="markdown-body safe-html-box__Uwc6Al Container__ZAxOBo">${html}</div>
+            </div></div></div></div>
+          </section>`;
       }
       render();
       window.__fixture = { rerender: render };

@@ -107,17 +107,38 @@
   }).observe(document.documentElement, { childList: true, subtree: true });
 
   // ---- finding the description ----
+  const outermostMarkdown = (root) => {
+    for (const el of root.querySelectorAll('.markdown-body')) {
+      if (!isOwn(el) && !el.parentElement.closest('.markdown-body')) return el;
+    }
+    return null;
+  };
   function findBody() {
+    // New React page: <section aria-labelledby="…"> whose label reads "Description".
+    for (const section of document.querySelectorAll('section[aria-labelledby]')) {
+      const label = section
+        .getAttribute('aria-labelledby')
+        .split(/\s+/)
+        .map((id) => document.getElementById(id)?.textContent || '')
+        .join(' ')
+        .trim();
+      if (/^description$/i.test(label)) {
+        const md = outermostMarkdown(section);
+        if (md) return md;
+      }
+    }
     for (const sel of BODY_SELECTORS) {
       const el = document.querySelector(sel);
       if (el && !isOwn(el)) return el;
     }
-    // Fallback: the first top-level markdown body in the main column.
+    // Fallback: the first top-level markdown body in the main column, outside file diffs.
+    // (The new page wraps everything in #diff-comparison-viewer-container, so only exclude
+    // real file diffs, whose ids are diff-<64 hex>.)
     const main = document.querySelector('main') || document.body;
     if (!main) return null;
     for (const el of main.querySelectorAll('.markdown-body')) {
       if (isOwn(el) || el.parentElement.closest('.markdown-body')) continue;
-      if (el.closest('[id^="diff-"], .js-diff-progressive-container, form, [role="dialog"]')) continue;
+      if (el.closest('[role="region"][id^="diff-"], .file[id^="diff-"], .js-diff-progressive-container, form, [role="dialog"]')) continue;
       return el;
     }
     return null;

@@ -1,5 +1,5 @@
-// The description collapse bar: a React-style fixture (served at github.com URLs through
-// Playwright routing) and a live classic Conversation tab with a long description.
+// The description collapse bar: a fixture of the signed-in React Overview tab (served at
+// github.com URLs through Playwright routing) and a live classic Conversation tab.
 // node test/description.mjs   (HEADED=1 to watch)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { launchWithExtension, setSettings, check, waitFor, ROOT } from './lib.mj
 
 const html = fs.readFileSync(path.join(ROOT, 'test/fixtures/overview.html'), 'utf8');
 const LIVE = 'https://github.com/vercel/next.js/pull/102674';
-const BODY = '[data-testid="issue-body"] [data-testid="markdown-body"]';
+const BODY = 'section[aria-labelledby="_r_l_"] .markdown-body';
 
 const { context, extensionId, cleanup } = await launchWithExtension();
 await context.route('https://github.com/acme/widgets/**', (route) =>
@@ -22,7 +22,7 @@ const inView = (page, sel) =>
 
 let failed = false;
 try {
-  console.log('description: React-style fixture');
+  console.log('description: React Overview fixture');
   const page = await context.newPage();
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto('https://github.com/acme/widgets/pull/7');
