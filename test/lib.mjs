@@ -29,11 +29,11 @@ async function getExtensionId(context) {
   await page.goto('chrome://extensions');
   const id = await page.evaluate(async () => {
     const items = await new Promise((r) => chrome.management.getAll(r));
-    const me = items.find((e) => e.name === 'PR Deslop');
+    const me = items.find((e) => e.name === 'Degauss');
     return me && me.id;
   });
   await page.close();
-  if (!id) throw new Error('PR Deslop extension did not load');
+  if (!id) throw new Error('Degauss extension did not load');
   return id;
 }
 

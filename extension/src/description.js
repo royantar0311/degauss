@@ -1,4 +1,4 @@
-// PR Deslop: a retro collapse bar for long pull request descriptions (Conversation / Overview tab).
+// Degauss: a retro collapse bar for long pull request descriptions (Conversation / Overview tab).
 //
 // The bar goes right above the description's markdown. Collapsing clamps the description to a
 // short faded preview; the choice is remembered per pull request. While you read deep inside a long
@@ -90,7 +90,7 @@
       try {
         run();
       } catch (e) {
-        console.warn('[PR Deslop]', e);
+        console.warn('[Degauss]', e);
       }
     }, 80);
   }

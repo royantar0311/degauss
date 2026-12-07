@@ -44,6 +44,19 @@ try {
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[role="region"][id^="diff-"]');
   await waitFor(page, () => !!document.querySelector('.deslop-banner'), null, 'summary banner appears');
+  // Diff ids are SHA-256 hashes computed asynchronously, so the diff rules can land a pass after the
+  // banner (the tree items, keyed on the path, are hidden at once).
+  await waitFor(
+    page,
+    (paths) =>
+      paths.every((p) => {
+        const f = window.__fixture.files.find((f) => f.path === p);
+        const d = f && document.getElementById(`diff-${f.sha}`);
+        return !!d && d.getClientRects().length === 0;
+      }),
+    TESTS,
+    'test diffs hidden'
+  );
 
   for (const p of TESTS) check(!(await shown(page, p)), `diff hidden: ${p}`);
   for (const p of NON_TESTS) check(await shown(page, p), `diff shown: ${p}`);

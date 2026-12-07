@@ -1,8 +1,8 @@
 {
-  "name": "pr-deslop",
+  "name": "degauss",
   "version": "0.1.0",
   "private": true,
-  "description": "Chrome extension that tidies GitHub pull requests: hides test files and collapses long descriptions",
+  "description": "Degauss: a Chrome extension that clears the noise off GitHub pull requests (hides test files, collapses long descriptions)",
   "scripts": {
     "test": "node test/unit.mjs && node test/fixture.mjs && node test/description.mjs && node test/smoke.mjs",
     "test:unit": "node test/unit.mjs",

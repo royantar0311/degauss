@@ -1,37 +1,40 @@
-// The PR Deslop pixel broom: a 16×16 sprite used for the toolbar icon (scripts/make-icons.mjs)
-// and drawn as inline SVG on GitHub, in the popup and on the options page.
+// The Degauss pixel icon: a 16×16 beige CRT monitor with a wobbling rainbow on the screen (the
+// colour blotches a degauss button clears). Used for the toolbar icon (scripts/make-icons.mjs) and
+// drawn as inline SVG on GitHub.
 (function (root) {
   'use strict';
 
   const GRID = [
     '.KKKKKKKKKKKKKK.',
-    'KBbBbBbBbBbBKHHK',
-    'KbBCBbBCBbBKHHKK',
-    'KBCWCBbBbBKHHKbK',
-    'KbBCBbBbBKHHKbBK',
-    'KBbBbBKKKHHKbBbK',
-    'KbBbKKRRHHKbBbBK',
-    'KKKKOSSRRKbBbBbK',
-    'KSOOSSOORRKbBbBK',
-    'KOOSSOOSSRKBBBBK',
-    'KKSSOOSSOKBBCBBK',
-    'KBKOOSSOOKBCWCBK',
-    'KBBKSSOOKBBBCBBK',
-    'KBBBKOOSKBBBBBBK',
-    'KBBBBKSSKBBBBBBK',
+    'KEEEEEEEEEEEEEEK',
+    'KEERDDDDDDRRDEEK',
+    'KEOORRDDRROORREK',
+    'KESSOORROOSSOOEK',
+    'KEGGSSOOSSGGSSEK',
+    'KECCGGSSGGCCGGEK',
+    'KEPPCCGGCCPPCCEK',
+    'KEDDPPCCPPDDPPEK',
+    'KEDDDDPPDDDDDDEK',
+    'KEEDDDDDDDDDDEEK',
+    'KEEEEEEEEEEEEGEK',
     '.KKKKKKKKKKKKKK.',
+    '......KeeK......',
+    '...KEEEEEEEEK...',
+    '...KKKKKKKKKK...',
   ];
 
   const COLORS = {
     K: '#1a1a2e', // ink outline
-    B: '#7c3aed', // purple tile
-    b: '#6d28d9', // purple dither
-    H: '#ffb86b', // handle
-    R: '#ff4f9a', // band
-    S: '#ffd84d', // straw
-    O: '#ff9a3c', // straw shade
-    C: '#33d6ff', // sparkle
-    W: '#ffffff', // sparkle centre
+    E: '#e6dcc0', // beige case
+    e: '#b9ab86', // case shade (neck)
+    D: '#14112b', // screen
+    W: '#ffffff', // glare
+    R: '#ff4f9a', // rainbow: pink
+    O: '#ff9a3c', // orange
+    S: '#ffd84d', // yellow
+    G: '#36e27a', // green (also the power light)
+    C: '#33d6ff', // cyan
+    P: '#7c3aed', // purple
   };
 
   // Returns an <svg> element; same-colour runs in a row become one rect.
@@ -44,7 +47,7 @@
     el.setAttribute('height', String(size));
     el.setAttribute('shape-rendering', 'crispEdges');
     el.setAttribute('aria-hidden', 'true');
-    el.setAttribute('class', 'deslop-broom');
+    el.setAttribute('class', 'deslop-icon');
     GRID.forEach((row, y) => {
       for (let x = 0; x < row.length; ) {
         const c = row[x];
@@ -65,5 +68,5 @@
     return el;
   }
 
-  root.PRDeslopBroom = { GRID, COLORS, svg };
+  root.PRDeslopIcon = { GRID, COLORS, svg };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

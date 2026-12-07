@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "pr-deslop",
+      "name": "degauss",
       "devDependencies": {
         "playwright": "1.64",
       },

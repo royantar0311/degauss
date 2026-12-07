@@ -1,4 +1,4 @@
-// Renders extension/icons/icon{16,32,48,128}.png from the pixel broom in extension/src/broom.js:
+// Renders extension/icons/icon{16,32,48,128}.png from the pixel CRT in extension/src/icon.js:
 // node scripts/make-icons.mjs
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -7,8 +7,8 @@ import vm from 'node:vm';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const ctx = {};
-vm.runInNewContext(fs.readFileSync(path.join(root, 'extension/src/broom.js'), 'utf8'), ctx);
-const { GRID, COLORS } = ctx.PRDeslopBroom;
+vm.runInNewContext(fs.readFileSync(path.join(root, 'extension/src/icon.js'), 'utf8'), ctx);
+const { GRID, COLORS } = ctx.PRDeslopIcon;
 
 const browser = await chromium.launch();
 const page = await browser.newPage();

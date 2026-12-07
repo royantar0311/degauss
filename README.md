@@ -1,13 +1,18 @@
-# 🧹 PR Deslop
+# <img src="extension/icons/icon128.png" width="40" height="40" alt="" align="top" /> Degauss
 
-A small Chrome extension that de-slops GitHub pull request reviews: on a PR's **Files changed** page it
-hides test files, so you read the code first.
+A small Chrome extension that clears the noise off GitHub pull request reviews: on a PR's
+**Files changed** page it hides test files, so you read the code first, and it collapses long PR
+descriptions.
+
+The name comes from the degauss button on old CRT monitors, which cleared the wobble and colour
+blotches off the screen with a satisfying *thunk*. (It started out as PR Deslop; the repository
+folder still has that name.)
 
 ![Classic Files changed page with the test file hidden](docs/classic-hidden.png)
 
 - **Test files are hidden by default**: gone from the file tree (folders that only held tests go too)
   and from the diffs.
-- **A summary above the file tree**: a small retro panel with a pixel broom, `3 TEST FILES HIDDEN`
+- **A summary above the file tree**: a small retro panel with a pixel CRT, `3 TEST FILES HIDDEN`
   and a **Show** button. It stays put while the file list scrolls. **Show** brings the tests back
   for this PR in this tab (it survives a reload); **Hide** puts them away again.
 - **Toolbar popup**: the same Show/Hide for the current page, plus a global on/off switch.
@@ -38,9 +43,9 @@ when you get there by clicking around inside GitHub rather than loading the URL.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and pick the **`extension`** folder inside this repository
    (`pr-deslop/extension`, the one with `manifest.json`).
-5. Optional: click the puzzle-piece icon in the toolbar and pin **PR Deslop**.
+5. Optional: click the puzzle-piece icon in the toolbar and pin **Degauss**.
 
-After pulling changes, click the reload arrow on the PR Deslop card in `chrome://extensions`, then
+After pulling changes, click the reload arrow on the Degauss card in `chrome://extensions`, then
 reload the GitHub tab.
 
 ## Settings
@@ -72,7 +77,7 @@ The options page has a box to try a path against your patterns.
 
 - **Hide test files**: the global switch (also in the popup).
 - **Replace GitHub's "files viewed" counter**: on by default.
-- **Mark hidden test files as Viewed on GitHub**: off by default. When on, PR Deslop clicks GitHub's
+- **Mark hidden test files as Viewed on GitHub**: off by default. When on, Degauss clicks GitHub's
   Viewed toggle for hidden test files that are loaded on the page. This changes your review state on
   GitHub. In single file mode only test files GitHub has rendered can be marked.
 - **Single file mode**: skip hidden test files (default), or stop on them with a notice.
@@ -81,7 +86,7 @@ The options page has a box to try a path against your patterns.
 
 ## How it works
 
-- Each file's diff on GitHub has the id `diff-<sha256 of the file path>`. PR Deslop reads file paths
+- Each file's diff on GitHub has the id `diff-<sha256 of the file path>`. Degauss reads file paths
   from the file tree (classic: `data-filterable-item-text`; new page: the tree item ids, which are the
   paths), from `data-file-path`/`data-tagsearch-path` on classic diffs, and, when there is no tree,
   from the diff headers (a candidate path only counts if its SHA-256 equals the diff's id, so display
@@ -122,8 +127,8 @@ bun run test         # all the suites below
   [vercel/next.js#102895](https://github.com/vercel/next.js/pull/102895/files)) and checks hide, Show,
   Hide, reload and soft navigation. Writes `docs/classic-*.png`.
 
-Set `HEADED=1` to watch a run. The pixel broom lives in
-[`extension/src/broom.js`](extension/src/broom.js); `scripts/make-icons.mjs` redraws the toolbar icons
+Set `HEADED=1` to watch a run. The pixel CRT lives in
+[`extension/src/icon.js`](extension/src/icon.js); `scripts/make-icons.mjs` redraws the toolbar icons
 from it.
 
 | Classic page, tests shown | New page (fixture), single file mode notice |

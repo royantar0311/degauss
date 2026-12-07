@@ -1,4 +1,4 @@
-/* PR Deslop UI injected into GitHub. Our own blocks (the summary, the single-file notice and the
+/* Degauss UI injected into GitHub. Our own blocks (the summary, the single-file notice and the
    description collapse bar) are a bit retro; the viewed counter sits in GitHub's toolbar, so it
    uses GitHub's own look. */
 
@@ -25,7 +25,7 @@
   --dz-font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
-.deslop-broom {
+.deslop-icon {
   flex: none;
   display: block;
   image-rendering: pixelated;

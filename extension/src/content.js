@@ -1,4 +1,4 @@
-// PR Deslop content script: hides test files on GitHub pull request "Files changed" pages.
+// Degauss content script: hides test files on GitHub pull request "Files changed" pages.
 //
 // Works on both the classic server-rendered page and the new React page. Hiding is done with
 // one injected stylesheet whose rules are keyed on stable ids (diff-<sha256(path)>, tree item ids)
@@ -320,7 +320,7 @@
     try {
       run();
     } catch (e) {
-      console.warn('[PR Deslop]', e);
+      console.warn('[Degauss]', e);
     }
   }
 
@@ -388,7 +388,7 @@
     return e;
   }
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const broom = (size) => globalThis.PRDeslopBroom.svg(size, document);
+  const icon = (size) => globalThis.PRDeslopIcon.svg(size, document);
 
   function updateBanner(testCount, tree) {
     let banner = document.querySelector('.deslop-banner');
@@ -400,7 +400,7 @@
       banner = el(
         'div',
         { class: 'deslop-banner', [OWN]: '', role: 'status' },
-        broom(16),
+        icon(16),
         el('span', { class: 'deslop-banner-text' }),
         el('span', { class: 'deslop-sep', 'aria-hidden': 'true' }, '·'),
         el('button', { type: 'button', class: 'deslop-toggle', onclick: () => setRevealed(!revealed) })
@@ -677,7 +677,7 @@
       ph = el(
         'div',
         { class: 'deslop-placeholder', [OWN]: '', 'data-sig': sig },
-        broom(48),
+        icon(48),
         el('div', { class: 'deslop-placeholder-title' }, 'Test file hidden'),
         el('code', { class: 'deslop-placeholder-path' }, path),
         el(
@@ -687,7 +687,7 @@
           ...(canPrev ? [el('button', { type: 'button', class: 'deslop-btn', onclick: () => clickNav('prev') }, '← Skip to previous')] : []),
           ...(canNext ? [el('button', { type: 'button', class: 'deslop-btn', onclick: () => clickNav('next') }, 'Skip to next →')] : [])
         ),
-        el('div', { class: 'deslop-placeholder-hint' }, 'Swept aside by PR Deslop')
+        el('div', { class: 'deslop-placeholder-hint' }, 'Cleared by Degauss')
       );
     }
     if (anchor.parentElement && ph.nextElementSibling !== anchor) anchor.parentElement.insertBefore(ph, anchor);
