@@ -19,6 +19,13 @@ hides test files, so you read the code first.
   the direction you were going. If there is none in that direction you get a retro
   "Test file hidden" screen with **Show test files** and **Skip** buttons instead of a blank page.
 - **Configurable patterns** on the options page.
+- **Long PR descriptions collapse**: on the Conversation / Overview tab, a long description gets a
+  retro `▼ DESCRIPTION · 908 WORDS · COLLAPSE` bar. Collapsing leaves a short faded preview (click it
+  to expand again), and your choice is remembered for that PR. While you read deep inside an
+  expanded description, a **Collapse description** button floats in the corner, so you don't have
+  to scroll back up. Descriptions shorter than about a screenful are left alone.
+
+![Collapsed description on the Conversation tab](docs/description-classic.png)
 
 Works on both GitHub pages: the classic server-rendered one and the new React one (signed in), on
 `/pull/<n>/files` and `/pull/<n>/changes`, including commit ranges (`/files/<sha>..<sha>`), and
@@ -69,6 +76,8 @@ The options page has a box to try a path against your patterns.
   Viewed toggle for hidden test files that are loaded on the page. This changes your review state on
   GitHub. In single file mode only test files GitHub has rendered can be marked.
 - **Single file mode**: skip hidden test files (default), or stop on them with a notice.
+- **Pull request description**: the collapse bar (on by default), and whether long descriptions
+  start collapsed (off by default).
 
 ## How it works
 
@@ -82,7 +91,11 @@ The options page has a box to try a path against your patterns.
   notice in step as GitHub loads more diffs or you navigate.
 - The content script is registered for all of `github.com` because GitHub navigates without page
   loads (e.g. from the PR list to Files changed); everywhere else it only watches the URL.
-- Permissions: `storage` (your settings) only. Nothing is sent anywhere.
+- The description bar looks for the description's markdown (`[id^="pullrequest-"] .js-comment-body`
+  on the classic page, `[data-testid="issue-body"] [data-testid="markdown-body"]` on React pages,
+  else the first top-level `.markdown-body` on the page) and inserts itself right above it.
+- Permissions: `storage` (your settings, and which PR descriptions you collapsed) only. Nothing is
+  sent anywhere.
 
 GitHub changes its markup now and then. If something stops being hidden, the selectors live at the
 top of [`extension/src/content.js`](extension/src/content.js).
@@ -91,7 +104,7 @@ top of [`extension/src/content.js`](extension/src/content.js).
 
 ```bash
 bun install          # Playwright, for the tests
-bun run test         # all three suites below
+bun run test         # all the suites below
 ```
 
 - `bun run test:unit`: the glob matcher.
@@ -100,6 +113,9 @@ bun run test         # all three suites below
   (tree ids, diff regions and wrappers, Viewed buttons, the progress widget, React-style re-renders,
   single file mode with Previous/Next buttons). It is served at a `github.com` URL through Playwright
   routing.
+- `bun run test:description`: the description collapse bar, against
+  [`test/fixtures/overview.html`](test/fixtures/overview.html) (React-style markup) and a live PR with
+  a long description ([vercel/next.js#102674](https://github.com/vercel/next.js/pull/102674)).
 - `bun run test:smoke`: loads the extension against a live PR on the classic page (signed out:
   [vercel/next.js#102895](https://github.com/vercel/next.js/pull/102895/files)) and checks hide, Show,
   Hide, reload and soft navigation. Writes `docs/classic-*.png`.

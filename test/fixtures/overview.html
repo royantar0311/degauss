@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture: pull request overview</title>
+    <!--
+      Stand-in for a React pull request Overview / Conversation page. The description uses the
+      markup GitHub's React issue pages use today: [data-testid="issue-body"] around a
+      [data-testid="markdown-body"].markdown-body. ?short=1 gives a short description.
+      window.__fixture.rerender() replaces the description with fresh nodes, like React.
+    -->
+    <style>
+      body { font: 14px/1.5 -apple-system, sans-serif; margin: 0; }
+      main { max-width: 900px; margin: 0 auto; padding: 24px 16px 600px; }
+      .commentBorder { border: 1px solid #d1d9e0; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+      .markdown-body p { margin: 0 0 12px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Make the widgets faster #7</h1>
+      <div id="desc-slot"></div>
+      <ol id="issue-timeline">
+        <li class="commentBorder"><div data-testid="markdown-body" class="markdown-body"><p>LGTM, ship it.</p></div></li>
+        <li class="commentBorder"><div data-testid="markdown-body" class="markdown-body"><p>One nit about naming.</p></div></li>
+      </ol>
+    </main>
+    <script>
+      const SHORT = new URLSearchParams(location.search).has('short');
+      const para = (i) => `<p>Paragraph ${i}: this change reworks how widgets are cached, measured and rendered, with <a href="#ref-${i}">a link</a> for context.</p>`;
+      const html = SHORT ? para(1) : Array.from({ length: 40 }, (_, i) => para(i + 1)).join('');
+      function render() {
+        document.getElementById('desc-slot').innerHTML = `
+          <div id="issue-body-viewer" data-testid="issue-body-viewer" class="commentBorder">
+            <div data-testid="issue-body" class="react-issue-body">
+              <div data-testid="markdown-body" class="markdown-body"><div class="markdown-body safe-html-box">${html}</div></div>
+            </div>
+          </div>`;
+      }
+      render();
+      window.__fixture = { rerender: render };
+    </script>
+  </body>
+</html>

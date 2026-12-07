@@ -1,8 +1,11 @@
-/* PR Deslop UI injected into GitHub. The summary and the single-file notice are ours and a bit
-   retro; the viewed counter sits in GitHub's toolbar, so it uses GitHub's own look. */
+/* PR Deslop UI injected into GitHub. Our own blocks (the summary, the single-file notice and the
+   description collapse bar) are a bit retro; the viewed counter sits in GitHub's toolbar, so it
+   uses GitHub's own look. */
 
 .deslop-banner,
-.deslop-placeholder {
+.deslop-placeholder,
+.deslop-desc-bar,
+.deslop-desc-float {
   --dz-ink: #1a1a2e;
   --dz-yellow: #ffd84d;
   --dz-pink: #ff4f9a;
@@ -229,6 +232,109 @@
   }
   .deslop-toggle:active,
   .deslop-btn:active {
+    transform: none;
+  }
+}
+
+/* ---- collapse bar for long PR descriptions ---- */
+.deslop-desc-bar {
+  margin: 0 3px 12px 0;
+}
+.deslop-desc-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px 6px;
+  font: 700 11px/16px var(--dz-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--dz-ink);
+  background: var(--dz-rainbow) top left / 100% 4px no-repeat, var(--dz-yellow);
+  border: 2px solid var(--dz-ink);
+  border-radius: 0;
+  box-shadow: 3px 3px 0 var(--dz-pink);
+  cursor: pointer;
+}
+.deslop-desc-collapsed .deslop-desc-toggle {
+  background: var(--dz-rainbow) top left / 100% 4px no-repeat, var(--dz-cyan);
+  box-shadow: 3px 3px 0 var(--dz-purple);
+}
+.deslop-desc-toggle:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.deslop-desc-toggle:focus-visible {
+  outline: 2px dashed var(--dz-pink);
+  outline-offset: 3px;
+}
+.deslop-desc-chevron {
+  flex: none;
+  width: 12px;
+  font-size: 10px;
+}
+.deslop-desc-meta {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  opacity: 0.7;
+}
+.deslop-desc-meta::before {
+  content: "· ";
+}
+.deslop-desc-action {
+  flex: none;
+  padding: 1px 8px;
+  background: var(--dz-cyan);
+  border: 2px solid var(--dz-ink);
+  box-shadow: 2px 2px 0 var(--dz-ink);
+}
+.deslop-desc-collapsed .deslop-desc-action {
+  background: var(--dz-yellow);
+}
+.deslop-desc-toggle:hover .deslop-desc-action {
+  color: #fff;
+  background: var(--dz-pink);
+}
+[data-deslop-collapsed] {
+  max-height: 140px !important;
+  overflow: hidden !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  cursor: pointer;
+}
+.deslop-desc-float {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  padding: 6px 12px;
+  font: 700 11px/16px var(--dz-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dz-ink);
+  background: var(--dz-cyan);
+  border: 2px solid var(--dz-ink);
+  border-radius: 0;
+  box-shadow: 3px 3px 0 var(--dz-pink);
+  cursor: pointer;
+}
+.deslop-desc-float[hidden] {
+  display: none;
+}
+.deslop-desc-float:hover {
+  color: #fff;
+  background: var(--dz-pink);
+  box-shadow: 3px 3px 0 var(--dz-ink);
+}
+.deslop-desc-float:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deslop-desc-toggle:active,
+  .deslop-desc-float:active {
     transform: none;
   }
 }

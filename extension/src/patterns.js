@@ -15,6 +15,10 @@
     // Single file mode: what to do when GitHub lands on a hidden test file.
     // "skip" jumps on to the next non-test file in the direction of travel; "placeholder" just says so.
     singleFileMode: 'skip',
+    // Retro collapse bar above long pull request descriptions (Conversation / Overview tab).
+    descriptionAccordion: true,
+    // Long descriptions start collapsed until you expand them (remembered per pull request).
+    descriptionStartCollapsed: false,
   };
 
   function escapeRegex(s) {
