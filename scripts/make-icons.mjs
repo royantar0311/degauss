@@ -1,18 +1,36 @@
-// Renders extension/icons/icon{16,32,48,128}.png: node scripts/make-icons.mjs
+// Renders extension/icons/icon{16,32,48,128}.png from the pixel broom in extension/src/broom.js:
+// node scripts/make-icons.mjs
 import { chromium } from 'playwright';
+import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ctx = {};
+vm.runInNewContext(fs.readFileSync(path.join(root, 'extension/src/broom.js'), 'utf8'), ctx);
+const { GRID, COLORS } = ctx.PRDeslopBroom;
+
 const browser = await chromium.launch();
-const page = await browser.newPage({ deviceScaleFactor: 1 });
+const page = await browser.newPage();
 for (const size of [16, 32, 48, 128]) {
-  await page.setViewportSize({ width: size, height: size });
-  const radius = Math.round(size * 0.22);
-  const font = Math.round(size * 0.72);
-  await page.setContent(`<!doctype html><html><body style="margin:0;background:transparent">
-    <div style="width:${size}px;height:${size}px;border-radius:${radius}px;background:linear-gradient(135deg,#2da44e,#1a7f37);
-      display:flex;align-items:center;justify-content:center;font-size:${font}px;line-height:1">🧹</div></body></html>`);
-  await page.screenshot({ path: path.join(root, 'extension', 'icons', `icon${size}.png`), omitBackground: true });
+  const dataUrl = await page.evaluate(
+    ({ GRID, COLORS, size }) => {
+      const scale = size / 16;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const g = canvas.getContext('2d');
+      GRID.forEach((row, y) =>
+        [...row].forEach((c, x) => {
+          if (!COLORS[c]) return;
+          g.fillStyle = COLORS[c];
+          g.fillRect(x * scale, y * scale, scale, scale);
+        })
+      );
+      return canvas.toDataURL('image/png');
+    },
+    { GRID: [...GRID], COLORS: { ...COLORS }, size }
+  );
+  fs.writeFileSync(path.join(root, 'extension', 'icons', `icon${size}.png`), Buffer.from(dataUrl.split(',')[1], 'base64'));
 }
 await browser.close();
 console.log('icons written');

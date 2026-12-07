@@ -392,6 +392,7 @@
     return e;
   }
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const broom = (size) => globalThis.PRDeslopBroom.svg(size, document);
 
   function updateBanner(testCount, tree) {
     let banner = document.querySelector('.deslop-banner');
@@ -403,26 +404,60 @@
       banner = el(
         'div',
         { class: 'deslop-banner', [OWN]: '', role: 'status' },
+        broom(16),
         el('span', { class: 'deslop-banner-text' }),
         el('span', { class: 'deslop-sep', 'aria-hidden': 'true' }, '·'),
-        el('button', { type: 'button', class: 'deslop-link deslop-toggle', onclick: () => setRevealed(!revealed) })
+        el('button', { type: 'button', class: 'deslop-toggle', onclick: () => setRevealed(!revealed) })
       );
     }
-    const text = `🧹 ${plural(testCount, 'test file')} ${revealed ? 'shown' : 'hidden'}`;
+    const text = `${plural(testCount, 'test file')} ${revealed ? 'shown' : 'hidden'}`;
     const t = banner.querySelector('.deslop-banner-text');
     if (t.textContent !== text) t.textContent = text;
     const b = banner.querySelector('.deslop-toggle');
     const label = revealed ? 'Hide' : 'Show';
     if (b.textContent !== label) b.textContent = label;
+    if (banner.classList.contains('deslop-revealed') !== revealed) banner.classList.toggle('deslop-revealed', revealed);
 
     const treeVisible = tree && tree.getClientRects().length > 0;
     if (treeVisible) {
       banner.classList.remove('deslop-floating');
-      if (banner.nextElementSibling !== tree) tree.parentElement.insertBefore(banner, tree);
+      placeBanner(banner, tree);
     } else if (document.body) {
+      banner.classList.remove('deslop-sticky');
       banner.classList.add('deslop-floating');
       if (banner.parentElement !== document.body) document.body.appendChild(banner);
     }
+  }
+
+  // The summary goes just above the element that scrolls the file tree, so it does not scroll away
+  // with the files. When that scroller is itself the sticky sidebar (classic page: it also holds the
+  // filter box), or putting a new child next to it could upset its parent's layout, the summary
+  // stays right above the tree and pins itself to the top of the scroller instead.
+  function scrollerOf(tree) {
+    for (let e = tree.parentElement, i = 0; e && i < 8; e = e.parentElement, i++) {
+      if (e === document.body || e === document.documentElement || e.tagName === 'MAIN') return null;
+      const oy = getComputedStyle(e).overflowY;
+      if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') return e;
+    }
+    return null;
+  }
+  function placeBanner(banner, tree) {
+    const scroller = scrollerOf(tree);
+    if (scroller && scroller.parentElement) {
+      const pos = getComputedStyle(scroller).position;
+      const parent = getComputedStyle(scroller.parentElement);
+      const stacks =
+        parent.display === 'block' ||
+        parent.display === 'flow-root' ||
+        (/flex/.test(parent.display) && parent.flexDirection.startsWith('column'));
+      if (pos !== 'sticky' && pos !== 'fixed' && stacks) {
+        if (banner.classList.contains('deslop-sticky')) banner.classList.remove('deslop-sticky');
+        if (banner.nextElementSibling !== scroller) scroller.parentElement.insertBefore(banner, scroller);
+        return;
+      }
+    }
+    if (!banner.classList.contains('deslop-sticky')) banner.classList.add('deslop-sticky');
+    if (banner.nextElementSibling !== tree) tree.parentElement.insertBefore(banner, tree);
   }
 
   // ---- viewed counter ----
@@ -517,6 +552,7 @@
         { class: 'deslop-counter', [OWN]: '' },
         el('span', { class: 'deslop-counter-bar', 'aria-hidden': 'true' }, el('span', { class: 'deslop-counter-fill' })),
         el('span', { class: 'deslop-counter-text' }),
+        el('span', { class: 'deslop-sep' }, ' · '),
         el('span', { class: 'deslop-counter-tests' })
       );
       counter.widget.insertAdjacentElement('afterend', ours);
@@ -527,7 +563,7 @@
     const text = `${viewed} / ${total} files viewed`;
     const t = ours.querySelector('.deslop-counter-text');
     if (t.textContent !== text) t.textContent = text;
-    const extra = ` · ${plural(tests.length, 'test')} hidden`;
+    const extra = `${plural(tests.length, 'test')} hidden`;
     const x = ours.querySelector('.deslop-counter-tests');
     if (x.textContent !== extra) x.textContent = extra;
     const width = `${total ? Math.round((viewed / total) * 100) : 100}%`;
@@ -645,15 +681,17 @@
       ph = el(
         'div',
         { class: 'deslop-placeholder', [OWN]: '', 'data-sig': sig },
-        el('div', { class: 'deslop-placeholder-title' }, '🧹 Test file hidden'),
+        broom(48),
+        el('div', { class: 'deslop-placeholder-title' }, 'Test file hidden'),
         el('code', { class: 'deslop-placeholder-path' }, path),
         el(
           'div',
           { class: 'deslop-placeholder-actions' },
-          el('button', { type: 'button', class: 'deslop-btn', onclick: () => setRevealed(true) }, 'Show test files'),
+          el('button', { type: 'button', class: 'deslop-btn deslop-btn-primary', onclick: () => setRevealed(true) }, 'Show test files'),
           ...(canPrev ? [el('button', { type: 'button', class: 'deslop-btn', onclick: () => clickNav('prev') }, '← Skip to previous')] : []),
           ...(canNext ? [el('button', { type: 'button', class: 'deslop-btn', onclick: () => clickNav('next') }, 'Skip to next →')] : [])
-        )
+        ),
+        el('div', { class: 'deslop-placeholder-hint' }, 'Swept aside by PR Deslop')
       );
     }
     if (anchor.parentElement && ph.nextElementSibling !== anchor) anchor.parentElement.insertBefore(ph, anchor);

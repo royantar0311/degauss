@@ -1,18 +1,92 @@
-/* PR Deslop UI injected into GitHub. Uses GitHub's Primer CSS variables so it follows the theme. */
+/* PR Deslop UI injected into GitHub. The summary and the single-file notice are ours and a bit
+   retro; the viewed counter sits in GitHub's toolbar, so it uses GitHub's own look. */
 
+.deslop-banner,
+.deslop-placeholder {
+  --dz-ink: #1a1a2e;
+  --dz-yellow: #ffd84d;
+  --dz-pink: #ff4f9a;
+  --dz-cyan: #33d6ff;
+  --dz-purple: #7c3aed;
+  --dz-green: #36e27a;
+  --dz-orange: #ff9a3c;
+  --dz-rainbow: linear-gradient(
+    90deg,
+    #ff4f9a 0 16.66%,
+    #ff9a3c 0 33.33%,
+    #ffd84d 0 50%,
+    #36e27a 0 66.66%,
+    #33d6ff 0 83.33%,
+    #7c3aed 0
+  );
+  --dz-font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.deslop-broom {
+  flex: none;
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* ---- chunky buttons ---- */
+.deslop-toggle,
+.deslop-btn {
+  font: 700 11px/16px var(--dz-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dz-ink);
+  background: var(--dz-cyan);
+  border: 2px solid var(--dz-ink);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 var(--dz-ink);
+  cursor: pointer;
+  transition: background-color 80ms;
+}
+.deslop-toggle:hover,
+.deslop-btn:hover {
+  background: var(--dz-pink);
+  color: #fff;
+}
+.deslop-toggle:active,
+.deslop-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.deslop-toggle:focus-visible,
+.deslop-btn:focus-visible {
+  outline: 2px dashed var(--dz-pink);
+  outline-offset: 3px;
+}
+
+/* ---- summary above the file tree ---- */
 .deslop-banner {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 8px;
-  padding: 5px 10px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--fgColor-muted, #59636e);
-  background: var(--bgColor-muted, #f6f8fa);
-  border: 1px solid var(--borderColor-default, #d1d9e0);
-  border-radius: 6px;
+  gap: 8px;
+  margin: 0 3px 10px 0;
+  padding: 9px 8px 6px;
+  font: 700 11px/16px var(--dz-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dz-ink);
+  background: var(--dz-rainbow) top left / 100% 4px no-repeat, var(--dz-yellow);
+  border: 2px solid var(--dz-ink);
+  box-shadow: 3px 3px 0 var(--dz-pink);
+}
+.deslop-banner.deslop-revealed {
+  background: var(--dz-rainbow) top left / 100% 4px no-repeat, var(--dz-cyan);
+  box-shadow: 3px 3px 0 var(--dz-purple);
+}
+.deslop-banner.deslop-revealed .deslop-toggle {
+  background: var(--dz-yellow);
+}
+.deslop-banner.deslop-revealed .deslop-toggle:hover {
+  background: var(--dz-pink);
+}
+.deslop-banner.deslop-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
 }
 .deslop-banner.deslop-floating {
   position: fixed;
@@ -20,23 +94,21 @@
   bottom: 16px;
   z-index: 100;
   margin: 0;
-  box-shadow: var(--shadow-floating-small, 0 1px 3px rgba(31, 35, 40, 0.12));
+  box-shadow: 4px 4px 0 var(--dz-pink);
 }
-.deslop-sep {
-  opacity: 0.7;
+.deslop-banner-text {
+  flex: 1;
+  min-width: 0;
 }
-.deslop-link {
-  font: inherit;
-  color: var(--fgColor-accent, #0969da);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
+.deslop-banner .deslop-sep {
+  display: none;
 }
-.deslop-link:hover {
-  text-decoration: underline;
+.deslop-banner .deslop-toggle {
+  flex: none;
+  padding: 1px 8px;
 }
 
+/* ---- viewed counter (GitHub style) ---- */
 .deslop-counter {
   display: inline-flex;
   align-items: center;
@@ -61,48 +133,102 @@
   width: 0;
   background: var(--bgColor-success-emphasis, #1f883d);
 }
+.deslop-counter .deslop-sep {
+  margin: 0 -2px;
+}
 .deslop-counter-done .deslop-counter-text {
   color: var(--fgColor-success, #1a7f37);
 }
 
+/* ---- single file mode: "test file hidden" screen ---- */
 .deslop-placeholder {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin: 16px 0;
-  padding: 40px 16px;
+  gap: 14px;
+  margin: 16px 6px 22px 0;
+  padding: 44px 16px 36px;
   text-align: center;
-  color: var(--fgColor-muted, #59636e);
-  border: 1px dashed var(--borderColor-default, #d1d9e0);
-  border-radius: 6px;
+  font-family: var(--dz-font);
+  color: #e9e6ff;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, #2c2457 0%, #14112b 78%);
+  border: 3px solid var(--dz-ink);
+  box-shadow: 6px 6px 0 var(--dz-purple);
+}
+.deslop-placeholder::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: var(--dz-rainbow);
 }
 .deslop-placeholder-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--fgColor-default, #1f2328);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dz-yellow);
+  text-shadow: 2px 0 var(--dz-pink), -2px 0 var(--dz-cyan);
 }
 .deslop-placeholder-path {
-  font-size: 12px;
+  font: 12px/1.5 var(--dz-font);
+  color: var(--dz-cyan);
   word-break: break-all;
 }
 .deslop-placeholder-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 12px;
+  margin-top: 4px;
 }
-.deslop-btn {
-  font: inherit;
+.deslop-placeholder .deslop-btn {
+  padding: 5px 12px;
   font-size: 12px;
-  line-height: 20px;
-  padding: 3px 12px;
-  color: var(--button-default-fgColor-rest, var(--fgColor-default, #25292e));
-  background: var(--button-default-bgColor-rest, #f6f8fa);
-  border: 1px solid var(--button-default-borderColor-rest, var(--borderColor-default, #d1d9e0));
-  border-radius: 6px;
-  cursor: pointer;
+  border-color: #000;
+  box-shadow: 3px 3px 0 var(--dz-pink);
 }
-.deslop-btn:hover {
-  background: var(--button-default-bgColor-hover, #eff2f5);
+.deslop-placeholder .deslop-btn-primary {
+  background: var(--dz-yellow);
+}
+.deslop-placeholder .deslop-btn:hover {
+  background: var(--dz-pink);
+  box-shadow: 3px 3px 0 var(--dz-cyan);
+}
+.deslop-placeholder .deslop-btn:active {
+  box-shadow: none;
+}
+.deslop-placeholder-hint {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #9d97c7;
+}
+.deslop-placeholder-hint::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 11px;
+  margin-left: 6px;
+  vertical-align: -1px;
+  background: var(--dz-green);
+  animation: deslop-blink 1s steps(1) infinite;
+}
+@keyframes deslop-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deslop-placeholder-hint::after {
+    animation: none;
+  }
+  .deslop-toggle:active,
+  .deslop-btn:active {
+    transform: none;
+  }
 }

@@ -17,7 +17,10 @@
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
       header { display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-bottom: 1px solid #ddd; }
       .layout { display: flex; gap: 16px; padding: 16px; }
-      .sidebar { width: 280px; flex-shrink: 0; }
+      .sidebar { width: 280px; flex-shrink: 0; position: sticky; top: 0; height: 190px; display: flex; flex-direction: column; gap: 8px; }
+      .sidebar input { padding: 4px 8px; }
+      .tree-scroll { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid #ddd; }
+      li[role="treeitem"] > .TreeView-item-content { line-height: 30px; }
       .main { flex: 1; min-width: 0; }
       ul[role="tree"], ul[role="group"] { list-style: none; margin: 0; padding-left: 12px; }
       .PullRequestDiffsList-module__diffEntry--Xy12a { border: 1px solid #ddd; border-radius: 6px; margin-bottom: 16px; }
@@ -125,7 +128,7 @@
         const shown = SINGLE ? [files[state.current]] : files;
         app.append(
           h('div', { class: 'layout' },
-            NOTREE ? '' : h('nav', { class: 'sidebar' }, h('div', { class: 'tree-scroll' }, buildTree())),
+            NOTREE ? '' : h('nav', { class: 'sidebar' }, h('input', { type: 'text', placeholder: 'Filter files…', 'aria-label': 'Filter files' }), h('div', { class: 'tree-scroll' }, buildTree())),
             h('div', { class: 'main' }, h('div', { 'data-testid': 'progressive-diffs-list' }, ...shown.map(diffEntry)))));
       }
 

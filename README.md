@@ -7,16 +7,17 @@ hides test files, so you read the code first.
 
 - **Test files are hidden by default**: gone from the file tree (folders that only held tests go too)
   and from the diffs.
-- **A summary at the top of the file tree**, e.g. `🧹 3 test files hidden · Show`. **Show** brings
-  them back for this PR in this tab (it survives a reload); **Hide** puts them away again.
+- **A summary above the file tree**: a small retro panel with a pixel broom, `3 TEST FILES HIDDEN`
+  and a **Show** button. It stays put while the file list scrolls. **Show** brings the tests back
+  for this PR in this tab (it survives a reload); **Hide** puts them away again.
 - **Toolbar popup**: the same Show/Hide for the current page, plus a global on/off switch.
 - **Viewed counter**: GitHub's `X / Y files viewed` can't reach 100% while tests are hidden, so it is
   replaced with one that counts only the files you can see, plus `· N tests hidden`. Hover it for
   GitHub's own numbers. Hidden test files are not marked Viewed on GitHub unless you turn that on.
 - **Single file mode** (GitHub's new Files changed page shows one file at a time on big PRs, with
   Previous/Next file buttons): landing on a hidden test file skips on to the next non-test file in
-  the direction you were going. If there is none in that direction you get a
-  `Test file hidden · Show test files · Skip` notice instead of a blank screen.
+  the direction you were going. If there is none in that direction you get a retro
+  "Test file hidden" screen with **Show test files** and **Skip** buttons instead of a blank page.
 - **Configurable patterns** on the options page.
 
 Works on both GitHub pages: the classic server-rendered one and the new React one (signed in), on
@@ -103,7 +104,9 @@ bun run test         # all three suites below
   [vercel/next.js#102895](https://github.com/vercel/next.js/pull/102895/files)) and checks hide, Show,
   Hide, reload and soft navigation. Writes `docs/classic-*.png`.
 
-Set `HEADED=1` to watch a run. `scripts/make-icons.mjs` regenerates the icons.
+Set `HEADED=1` to watch a run. The pixel broom lives in
+[`extension/src/broom.js`](extension/src/broom.js); `scripts/make-icons.mjs` redraws the toolbar icons
+from it.
 
 | Classic page, tests shown | New page (fixture), single file mode notice |
 | --- | --- |

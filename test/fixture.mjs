@@ -59,11 +59,26 @@ try {
     ),
     'hidden diffs take their diffEntry wrapper with them (no empty boxes)'
   );
-  check(/3 test files hidden/.test(await page.locator('.deslop-banner').innerText()), 'summary says 3 test files hidden');
+  check(/3 test files hidden/i.test(await page.locator('.deslop-banner').innerText()), 'summary says 3 test files hidden');
   check(
-    await page.evaluate(() => document.querySelector('.deslop-banner').nextElementSibling === document.querySelector('ul[role="tree"]')),
-    'summary sits at the top of the file tree'
+    await page.evaluate(() => {
+      const b = document.querySelector('.deslop-banner');
+      return b.nextElementSibling === document.querySelector('.tree-scroll') && b.previousElementSibling.matches('input');
+    }),
+    'summary sits between the filter box and the scrolling tree, outside the scroller'
   );
+  const pinned = await page.evaluate(async () => {
+    const b = document.querySelector('.deslop-banner');
+    const scroller = document.querySelector('.tree-scroll');
+    const before = b.getBoundingClientRect().top;
+    scroller.scrollTop = scroller.scrollHeight;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const after = b.getBoundingClientRect().top;
+    const scrolled = scroller.scrollTop;
+    scroller.scrollTop = 0;
+    return { before, after, scrolled };
+  });
+  check(pinned.scrolled > 0 && pinned.before === pinned.after, `summary stays put while the tree scrolls (scrolled ${pinned.scrolled}px)`);
 
   // Viewed counter: GitHub says 1 of 6 (Button.tsx); ours counts 3 non-test files.
   await waitFor(page, () => !!document.querySelector('.deslop-counter'), null, 'our viewed counter appears');
@@ -160,7 +175,7 @@ try {
   console.log('fixture: no file tree (paths from diff headers, incl. a rename)');
   const noTree = await context.newPage();
   await noTree.goto(`${BASE}?notree=1`, { waitUntil: 'domcontentloaded' });
-  await waitFor(noTree, () => /3 test files hidden/.test(document.querySelector('.deslop-banner')?.textContent || ''), null, 'tests recognised from header text');
+  await waitFor(noTree, () => /3 test files hidden/i.test(document.querySelector('.deslop-banner')?.textContent || ''), null, 'tests recognised from header text');
   for (const p of TESTS) check(!(await shown(noTree, p)), `hidden: ${p}`);
   check(await shown(noTree, 'src/app.ts'), 'renamed file (old → new in header) recognised and shown');
   check(await noTree.evaluate(() => document.querySelector('.deslop-banner').classList.contains('deslop-floating')), 'summary floats when there is no tree');
@@ -185,8 +200,8 @@ try {
   await prev.click();
   await waitFor(single, () => window.__fixture.state.current === 0 && !!document.querySelector('.deslop-placeholder'), null, 'first file is a test and nothing precedes it → placeholder');
   const ph = (await single.locator('.deslop-placeholder').innerText()).replace(/\s+/g, ' ');
-  check(ph.includes('Test file hidden') && ph.includes('src/components/Button.test.tsx'), `placeholder names the file: "${ph}"`);
-  check(!ph.includes('previous') && ph.includes('Skip to next'), 'placeholder offers only the directions that exist');
+  check(/test file hidden/i.test(ph) && ph.includes('src/components/Button.test.tsx'), `placeholder names the file: "${ph}"`);
+  check(!/previous/i.test(ph) && /skip to next/i.test(ph), 'placeholder offers only the directions that exist');
   await single.screenshot({ path: path.join(ROOT, 'docs', 'single-file-placeholder.png') });
   await single.locator('.deslop-placeholder button', { hasText: 'Skip to next' }).click();
   await waitFor(single, () => window.__fixture.state.current === 1 && !document.querySelector('.deslop-placeholder'), null, 'Skip button moves on and the placeholder goes away');

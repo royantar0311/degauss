@@ -37,7 +37,7 @@ try {
   const banner = page.locator('.deslop-banner');
   await banner.waitFor({ state: 'visible' });
   const text = (await banner.innerText()).replace(/\s+/g, ' ');
-  check(/1 test file hidden/.test(text), `summary says "${text}"`);
+  check(/1 test file hidden/i.test(text), `summary says "${text}"`);
   check(
     await page.evaluate(() => {
       const b = document.querySelector('.deslop-banner');
@@ -46,6 +46,20 @@ try {
     }),
     'summary sits at the top of the file tree'
   );
+  const pinned = await page.evaluate(async () => {
+    // The classic sidebar (filter box + tree) is itself the sticky scroller: shrink it so it scrolls.
+    const b = document.querySelector('.deslop-banner');
+    const sidebar = b.closest('.Layout-sidebar');
+    sidebar.style.height = '120px';
+    sidebar.scrollTop = sidebar.scrollHeight;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const gap = Math.round(b.getBoundingClientRect().top - sidebar.getBoundingClientRect().top);
+    const scrolled = sidebar.scrollTop;
+    sidebar.scrollTop = 0;
+    sidebar.style.height = '';
+    return { gap, scrolled, sticky: b.classList.contains('deslop-sticky') };
+  });
+  check(pinned.sticky && pinned.scrolled > 0 && pinned.gap <= 2, `summary pins to the top while the sidebar scrolls (scrolled ${pinned.scrolled}px, gap ${pinned.gap}px)`);
   await page.screenshot({ path: path.join(ROOT, 'docs', 'classic-hidden.png') });
 
   await banner.getByRole('button', { name: 'Show' }).click();
@@ -54,12 +68,12 @@ try {
     return d && getComputedStyle(d).display !== 'none';
   }, TEST_SHA, 'Show brings the test diff back');
   check(await visible(`#file-tree-item-diff-${TEST_SHA}`), 'Show brings the tree entry back');
-  check(/1 test file shown/.test(await banner.innerText()), 'summary switches to "shown"');
+  check(/1 test file shown/i.test(await banner.innerText()), 'summary switches to "shown"');
   await page.screenshot({ path: path.join(ROOT, 'docs', 'classic-shown.png') });
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.deslop-banner', { timeout: 20000 });
-  check(/shown/.test(await page.locator('.deslop-banner').innerText()), '"Show" survives a reload in the same tab');
+  check(/shown/i.test(await page.locator('.deslop-banner').innerText()), '"Show" survives a reload in the same tab');
   await page.locator('.deslop-banner').getByRole('button', { name: 'Hide' }).click();
   await waitFor(page, (sha) => getComputedStyle(document.getElementById(`diff-${sha}`)).display === 'none', TEST_SHA, 'Hide hides it again');
 
