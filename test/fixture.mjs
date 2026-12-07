@@ -169,7 +169,16 @@ try {
   await waitFor(page, () => !document.querySelector('.deslop-banner, .deslop-counter'), null, 'leaving Files changed removes our UI');
   await page.click('#to-files');
   await waitFor(page, () => !!document.querySelector('.deslop-banner'), null, 'coming back via pushState hides tests again');
-  check(!(await shown(page, TESTS[0])), 'test diff hidden after soft navigation');
+  await waitFor(
+    page,
+    (p) => {
+      const f = window.__fixture.files.find((f) => f.path === p);
+      const d = document.getElementById(`diff-${f.sha}`);
+      return !!d && d.getClientRects().length === 0;
+    },
+    TESTS[0],
+    'test diff hidden after soft navigation'
+  );
 
   // ---------------- no tree: paths come from the diff headers ----------------
   console.log('fixture: no file tree (paths from diff headers, incl. a rename)');

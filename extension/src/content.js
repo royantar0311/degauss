@@ -36,9 +36,10 @@
   // ---- per-page state (reset when the path changes) ----
   let page = null; // { key, prKey }
   let revealed = false;
-  let shaOf = new Map(); // path -> sha256 hex
-  let pathOf = new Map(); // sha256 hex -> path (also holds hashes of header text candidates)
-  let hashing = new Set();
+  // Path hashes never change, so they are kept across pages (no flash of tests after soft navigation).
+  const shaOf = new Map(); // path -> sha256 hex
+  const pathOf = new Map(); // sha256 hex -> path (also holds hashes of header text candidates)
+  const hashing = new Set();
   let known = []; // file paths in display order
   let viewedState = new Map(); // sha -> boolean, last seen viewed state
   let autoMarked = new Set();
@@ -50,9 +51,6 @@
   let lastStatus = { testCount: 0 };
 
   function resetPageState() {
-    shaOf = new Map();
-    pathOf = new Map();
-    hashing = new Set();
     known = [];
     viewedState = new Map();
     autoMarked = new Set();
@@ -172,11 +170,9 @@
   function ensureHash(path) {
     if (!path || shaOf.has(path) || hashing.has(path)) return;
     hashing.add(path);
-    const forPage = page;
     crypto.subtle
       .digest('SHA-256', new TextEncoder().encode(path))
       .then((buf) => {
-        if (page !== forPage) return;
         const hex = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
         hashing.delete(path);
         shaOf.set(path, hex);
