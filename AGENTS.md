@@ -1,0 +1,119 @@
+# AGENTS.md
+
+Notes for coding agents working on this repository. The README covers what the extension does for a
+user; this file covers what you need to change it safely.
+
+## What this is
+
+**Degauss** (it started out as PR Deslop; the folder still has that name) is a personal Chrome
+Manifest V3 extension for GitHub pull requests:
+
+- on **Files changed** it hides test files from the file tree and the diffs, with a summary panel,
+  a viewed counter that ignores tests, optional auto-mark as Viewed, and handling for GitHub's
+  single file mode;
+- on the **Conversation / Overview** tab it adds a collapse bar to long PR descriptions.
+
+Plain JavaScript, no build step, no bundler, no framework. The folder Chrome loads is
+`extension/` (Load unpacked). There is no git remote: commit locally.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `extension/manifest.json` | MV3 manifest. Permissions: `storage` only. |
+| `extension/src/patterns.js` | `globalThis.PRDeslop`: `DEFAULT_SETTINGS`, `DEFAULT_PATTERNS`, the glob matcher. Loaded first by every page. |
+| `extension/src/icon.js` | `globalThis.PRDeslopIcon`: the 16×16 pixel CRT (`GRID` + `COLORS`), drawn as inline SVG. |
+| `extension/src/content.js` | Test hiding on Files changed pages: stylesheet, summary banner, viewed counter, single file mode, popup messages. |
+| `extension/src/description.js` | Collapse bar for long PR descriptions. Independent of the global on/off switch. |
+| `extension/src/content.css` | Everything injected into GitHub. |
+| `extension/src/popup.*`, `options.*`, `ui.css` | Toolbar popup and options page. |
+| `extension/icons/` | Toolbar icons, generated: `node scripts/make-icons.mjs` after editing `icon.js`. |
+| `test/` | Node + Playwright suites (see below). `test/fixtures/*.html` are stand-ins for GitHub's signed-in React pages. |
+| `docs/` | README screenshots. Rewritten by the test runs, except `options.png`, which is taken by hand. |
+
+## Commands
+
+```bash
+bun install            # Playwright, pinned
+bun run test           # unit, fixture, description, smoke (a few minutes; run it in the background)
+bun run test:unit      # glob matcher only, instant
+bun run test:fixture   # extension against test/fixtures/new-ui.html
+bun run test:description
+bun run test:smoke     # live github.com, classic page, signed out
+node scripts/make-icons.mjs
+```
+
+`HEADED=1` shows the browser. `test:description` and `test:smoke` load real public PRs on
+github.com (vercel/next.js), so they need the network and can break if those PRs change.
+
+Playwright is pinned to `1.64` to match the Chromium build in the local Playwright cache. Don't
+bump it unless you also install the matching browser. Tests use `channel: 'chromium'` because the
+headless shell can't load extensions.
+
+## Rules that aren't obvious from the code
+
+**Names.** The visible name is Degauss, but every internal id keeps the old prefix: CSS classes
+`deslop-*`, attributes `data-deslop*`, storage keys and message types `pr-deslop:*`, globals
+`PRDeslop*`. Don't rename them: that would drop people's saved settings and per-PR state.
+
+**Look.** Only our own blocks are retro (ink borders, hard offset shadows, rainbow stripe,
+monospace caps): the summary panel above the file tree, the single file mode "Test file hidden"
+screen, and the description bar with its floating Collapse button. Anything that sits inside
+GitHub's own UI, such as the viewed counter, uses GitHub's look. The popup and options page stay
+plain and GitHub-like. This is the owner's explicit preference.
+
+**Nothing leaves the browser.** No network requests, no CDNs, no remote images or fonts, no
+analytics. Bundle assets in `extension/` instead. (A file-type icon pack was discussed and
+deferred; if it comes back, bundle a trimmed set and don't load from a CDN.)
+
+**Two GitHub UIs.** Support both:
+
+- *Classic* (server-rendered, what you get signed out): `<file-tree>` with
+  `li[data-tree-entry-type]` rows; diffs in `copilot-diff-entry[data-file-path]` around
+  `.file[id="diff-<sha>"]`.
+- *New React page* (signed in): tree items are `li[role="treeitem"]` whose `id` is the full path;
+  diffs are `div[role="region"][id="diff-<sha>"]` inside a `PullRequestDiffsList-module__diffEntry`
+  wrapper; Viewed is a `button[aria-pressed]`. The Overview tab wraps the whole page in
+  `#diff-comparison-viewer-container`, and the description is the `.markdown-body` inside the
+  `<section aria-labelledby>` whose label reads "Description".
+
+Automated tests can't sign in, so the React page is covered by the fixtures. When GitHub changes
+its markup, copy the real markup into the fixture first, make the test fail, then fix the code.
+
+**How hiding works, and what to keep.**
+
+- Diff ids are `diff-<sha256(path)>`. Line-number cells also start with `diff-<sha>`, so match
+  exactly 64 hex characters.
+- Hashes come from `crypto.subtle`, which is async. The path→hash maps are global caches and are
+  never reset on navigation; resetting them caused a flash of test files after soft navigation.
+- Hide with the single injected stylesheet (rules keyed on ids) plus `data-deslop-hide` marks.
+  Don't remove or move GitHub's nodes: React re-renders them.
+- Every node we create carries `data-deslop`. The MutationObservers skip those, so a new injected
+  element without it can cause an update loop.
+- Content scripts match all of `https://github.com/*` at `document_start`, because GitHub
+  navigates without page loads. Each script watches the URL (a 400 ms poll plus turbo/popstate
+  events) and does nothing off its pages.
+
+**Tests.**
+
+- Visible text is uppercased by CSS, so assertions on visible text are case-insensitive.
+- Use `waitFor` rather than an immediate `check` for anything that depends on hashing or a
+  re-render.
+- When you chain the suites in a shell, check the real exit code. Piping into `grep` hides
+  failures.
+
+**Settings.** A new option needs a default in `DEFAULT_SETTINGS` (`patterns.js`), a control on the
+options page, and a line in the README's Settings section. Scripts read `chrome.storage.sync` with
+the defaults and listen to `storage.onChanged`.
+
+## Not verified automatically
+
+On the signed-in React Files changed page, three things have only been checked against the fixture,
+not live:
+
+- the viewed counter widget lookup;
+- the single file mode Previous/Next buttons;
+- hiding the diff wrappers.
+
+The Overview description bar has been checked live. Say what you couldn't check when you hand
+work back.
