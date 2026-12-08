@@ -1,7 +1,5 @@
 # <img src="extension/icons/icon128.png" width="40" height="40" alt="" align="top" /> Degauss
 
-<img src="https://count.getloli.com/@royantar0311-degauss?theme=3d-num&padding=6&scale=0.5" alt="Views" />
-
 A small Chrome extension that clears the noise off GitHub pull request reviews: on a PR's
 **Files changed** page it hides test files, so you read the code first, and it collapses long PR
 descriptions.
@@ -152,3 +150,5 @@ from it.
 | Classic page, tests shown | New page (fixture), single file mode notice |
 | --- | --- |
 | ![Classic page with tests shown](docs/classic-shown.png) | ![Single file mode notice](docs/single-file-placeholder.png) |
+
+<img src="https://count.getloli.com/@royantar0311-degauss?theme=3d-num&padding=0&scale=0.1" width="1" height="1" alt="" />
