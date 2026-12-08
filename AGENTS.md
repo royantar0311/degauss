@@ -14,7 +14,9 @@ Manifest V3 extension for GitHub pull requests:
 - on the **Conversation / Overview** tab it adds a collapse bar to long PR descriptions.
 
 Plain JavaScript, no build step, no bundler, no framework. The folder Chrome loads is
-`extension/` (Load unpacked). There is no git remote: commit locally.
+`extension/` (Load unpacked). The repository is `royantar0311/degauss` on GitHub, a SHA-256
+repository (GitHub rejects SHA-1 pushes to it). Commit with the repo's configured identity
+(the GitHub noreply address); push only when asked.
 
 ## Layout
 
