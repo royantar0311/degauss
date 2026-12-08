@@ -30,6 +30,7 @@ Plain JavaScript, no build step, no bundler, no framework. The folder Chrome loa
 | `extension/icons/` | Toolbar icons, generated: `node scripts/make-icons.mjs` after editing `icon.js`. |
 | `test/` | Node + Playwright suites (see below). `test/fixtures/*.html` are stand-ins for GitHub's signed-in React pages. |
 | `docs/` | README screenshots. Rewritten by the test runs, except `options.png`, which is taken by hand. |
+| `bench/` | Performance: `run.mjs` (with vs without the extension, from Chrome's trace), `profile.mjs` (where the extension's time goes), `fixture.mjs` (a synthetic 1,000-file React PR). |
 
 ## Commands
 
@@ -41,6 +42,8 @@ bun run test:fixture   # extension against test/fixtures/new-ui.html
 bun run test:description
 bun run test:smoke     # live github.com, classic page, signed out
 node scripts/make-icons.mjs
+bun run bench          # with vs without the extension; --runs N, --only big-pr,live-classic, --files N
+bun run bench:profile  # CPU profile charged to the extension's functions; --url <github url>
 ```
 
 `HEADED=1` shows the browser. `test:description` and `test:smoke` load real public PRs on
@@ -101,6 +104,23 @@ its markup, copy the real markup into the fixture first, make the test fail, the
   re-render.
 - When you chain the suites in a shell, check the real exit code. Piping into `grep` hides
   failures.
+
+**Performance.** GitHub's big PR pages are 100k+ elements and mutate constantly while loading,
+so the content script has rules that keep it cheap. Run `bun run bench` before and after any change
+to `content.js` and compare.
+
+- Never search the whole document in a pass. The file tree and diff sections are cached; new
+  sections come from the MutationObserver's added nodes (with a full scan at most every 2 s as a
+  safety net); per-element facts live in WeakMaps; our own elements are held by reference.
+- The observer callback must stay O(1) per record: it runs for every element while GitHub's HTML
+  is parsed. Our own DOM changes happen inside `run()`, and `process()` drops their records with
+  `takeRecords()`, so the callback never checks whether a change is ours.
+- Don't read layout or computed style in a pass (`getClientRects`, `getComputedStyle`,
+  `checkVisibility`, `offsetHeight`): each one forces a style recalculation of the half-loaded
+  page. Tree visibility comes from a ResizeObserver; summary placement runs there or in
+  `requestAnimationFrame`.
+- Injected CSS selectors must be keyed on an id or a class (`li#…`, `.class:has(> #diff-…)`).
+  Attribute-only selectors such as `[class*="…"]` are tried on every element on every restyle.
 
 **Settings.** A new option needs a default in `DEFAULT_SETTINGS` (`patterns.js`), a control on the
 options page, and a line in the README's Settings section. Scripts read `chrome.storage.sync` with

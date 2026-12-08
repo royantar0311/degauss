@@ -4,6 +4,11 @@
 // one injected stylesheet whose rules are keyed on stable ids (diff-<sha256(path)>, tree item ids)
 // so it survives re-renders; a debounced MutationObserver keeps the rules, wrapper marks, summary
 // banner, viewed counter and single-file-mode placeholder up to date.
+//
+// Speed matters: a big pull request is 100k+ elements and GitHub mutates it constantly while it
+// loads. So a pass never searches the whole page if it can help it: the file tree and the diff
+// sections are cached (sections are picked out of the MutationObserver's added nodes), per-element
+// facts are kept in WeakMaps, and layout reads wait for an animation frame. bench/ measures it.
 (() => {
   'use strict';
   if (window.__prDeslopLoaded) return;
@@ -47,8 +52,26 @@
   let lastNav = null; // { dir: 'prev'|'next', at }
   let skip = null; // { sha, section } the file we last auto-skipped away from
   let skipClicks = [];
-  let counter = { textEl: null, widget: null, lastMiss: 0, observer: null };
+  let counter = { textEl: null, widget: null, ours: null, lastMiss: 0, missDelay: 1000, observer: null, retry: 0 };
   let lastStatus = { testCount: 0 };
+
+  // Caches, so a pass touches only what it needs.
+  let treeEl = null; // the file tree, re-found when GitHub replaces it
+  let treeObserver = null; // marks the tree dirty when GitHub changes it
+  let treeDirty = true;
+  const EMPTY_TREE = { paths: [], dirIds: [], classicFiles: [] };
+  let treeInfo = EMPTY_TREE; // what the last walk of the tree found
+  const sections = new Set(); // diff sections on this page, fed by the MutationObserver
+  let lastFullScan = 0; // the safety-net full scan for sections, at most every 2 s
+  const elSha = new WeakMap(); // section -> { id, sha }
+  const elWrapper = new WeakMap(); // section -> { parent, wrapper }
+  const elViewed = new WeakMap(); // section -> { el, at } its Viewed control (el null: none found at `at`)
+  const headerTried = new WeakMap(); // section -> when we last hashed its header text
+  const hidden = new Set(); // GitHub elements we marked with HIDE
+  const testCache = new Map(); // path -> matches the patterns (cleared when they change)
+  let wrapperClass = null; // the React diff entry wrapper's class, learnt from the page
+  let bannerEl = null;
+  let placeholderEl = null;
 
   function resetPageState() {
     known = [];
@@ -59,14 +82,23 @@
     skip = null;
     skipClicks = [];
     restoreCounter();
-    counter = { textEl: null, widget: null, lastMiss: 0, observer: null };
+    if (counter.retry) clearTimeout(counter.retry);
+    counter = { textEl: null, widget: null, ours: null, lastMiss: 0, missDelay: 1000, observer: null, retry: 0 };
     lastStatus = { testCount: 0 };
+    sections.clear();
+    lastFullScan = 0;
+    treeDirty = true;
+    treeMissAt = -1e9;
+    hidden.clear();
+    bannerEl = null;
+    placeholderEl = null;
   }
 
   // ---- settings ----
   function applySettings(s) {
     settings = { ...DEFAULT_SETTINGS, ...s };
     isTest = compileMatcher(settings.patterns);
+    testCache.clear();
     schedule();
   }
   try {
@@ -114,6 +146,7 @@
     const samePr = info && page && info.prKey === page.prKey;
     page = info;
     resetPageState();
+    watchPage(!!page);
     if (page) {
       if (!samePr) revealed = readRevealed(page.prKey);
       schedule();
@@ -130,7 +163,9 @@
     if (style) style.textContent = '';
     for (const el of document.querySelectorAll(`[${OWN}]`)) if (el.id !== 'pr-deslop-style') el.remove();
     for (const el of document.querySelectorAll(`[${HIDE}]`)) el.removeAttribute(HIDE);
-    restoreCounter();
+    hidden.clear();
+    bannerEl = placeholderEl = null;
+    restoreCounter(true);
   }
 
   // ---- scheduling ----
@@ -143,25 +178,51 @@
     }, delay);
   }
   const isOwnNode = (n) => n && n.nodeType === 1 && (n.hasAttribute(OWN) || !!(n.closest && n.closest(`[${OWN}]`)));
-  const observer = new MutationObserver((muts) => {
-    if (!page) return;
+  // The observer sees every batch of DOM changes, including every element while GitHub's HTML is
+  // parsed, so each record must be cheap. Changes inside our own elements (summary text, the
+  // stylesheet, the counter) all happen during a pass, and process() takes those records off the
+  // queue right after it, so the observer never has to ask whether a change is ours. An added or
+  // removed node is ours only if it carries our attribute itself.
+  const isOwnRoot = (n) => n.nodeType === 1 && n.hasAttribute(OWN);
+  function handleRecords(muts, own) {
+    let relevant = false;
     for (const m of muts) {
       const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-      if (isOwnNode(t)) continue;
+      if (own && t && own.some((r) => r === t || r.contains(t))) continue;
       if (m.type === 'childList') {
-        const nodes = [...m.addedNodes, ...m.removedNodes];
-        if (nodes.length && nodes.every(isOwnNode)) continue;
+        let foreign = false;
+        for (const n of m.addedNodes) {
+          if (isOwnRoot(n)) continue;
+          foreign = true;
+          if (n.nodeType === 1) addSections(n);
+        }
+        if (!foreign) for (const n of m.removedNodes) if (!isOwnRoot(n)) foreign = true;
+        if (!foreign) continue;
+      } else if (m.attributeName === 'id' && t) {
+        addSections(t);
       }
-      schedule();
-      return;
+      relevant = true;
     }
+    return relevant;
+  }
+  const observer = new MutationObserver((muts) => {
+    if (page && handleRecords(muts, null)) schedule();
   });
-  observer.observe(document.documentElement, {
+  // Only watch while on a Files changed page: elsewhere Chrome would still build a record for every
+  // DOM change on the page. (The first pass on a page does a full scan, so nothing is missed.)
+  const OBSERVE = {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['aria-pressed', 'aria-expanded', 'aria-disabled', 'disabled', 'hidden', 'data-file-user-viewed'],
-  });
+    attributeFilter: ['aria-pressed', 'aria-expanded', 'aria-disabled', 'disabled', 'hidden', 'data-file-user-viewed', 'id'],
+  };
+  let observing = false;
+  function watchPage(on) {
+    if (on === observing) return;
+    observing = on;
+    if (on) observer.observe(document.documentElement, OBSERVE);
+    else observer.disconnect();
+  }
   document.addEventListener('change', (e) => {
     if (page && e.target && e.target.matches && e.target.matches('input[type="checkbox"]')) schedule();
   });
@@ -183,16 +244,110 @@
   }
 
   const sectionSha = (el) => {
-    const h = el.id.slice(5);
-    return HEX64.test(h) ? h : null;
+    const id = el.id;
+    const c = elSha.get(el);
+    if (c && c.id === id) return c.sha;
+    const sha = id.length === 69 && id.startsWith('diff-') && HEX64.test(id.slice(5)) ? id.slice(5) : null;
+    elSha.set(el, { id, sha });
+    return sha;
   };
-  function fileSections() {
-    return [...document.querySelectorAll(SECTION_SEL)].filter((el) => sectionSha(el) && !isOwnNode(el));
+  const isSection = (el) => !!sectionSha(el) && el.matches(SECTION_SEL);
+
+  // New diff sections inside an element GitHub just added (a search of the added subtree only).
+  // While there is no file tree, also notice one arriving, so findTree() looks again at once.
+  function addSections(n) {
+    const id = n.id;
+    if (id && id.length === 69 && id.startsWith('diff-') && isSection(n)) {
+      sections.add(n);
+      return;
+    }
+    if (!treeEl && n.tagName === 'UL' && n.getAttribute('role') === 'tree') treeMissAt = -1e9;
+    if (!n.firstElementChild) return; // the parser adds elements before their children
+    if (!treeEl && n.querySelector('ul[role="tree"]')) treeMissAt = -1e9;
+    for (const s of n.querySelectorAll(SECTION_SEL)) if (sectionSha(s)) sections.add(s);
   }
 
+  // The diff sections on the page: the ones the observer has seen, minus the ones GitHub removed.
+  // A full scan runs when a page starts and at most every 2 s after that, as a safety net.
+  function fileSections() {
+    const now = performance.now();
+    if (now - lastFullScan > 2000) {
+      lastFullScan = now;
+      for (const s of document.querySelectorAll(SECTION_SEL)) if (sectionSha(s) && !isOwnNode(s)) sections.add(s);
+    }
+    const out = [];
+    for (const s of sections) {
+      if (s.isConnected && sectionSha(s)) out.push(s);
+      else sections.delete(s);
+    }
+    return out;
+  }
+
+  let treeMissAt = -1e9;
+  let treeVisible = null; // from a ResizeObserver: a hidden tree measures 0 × 0 (null: not reported yet)
+  let treeSizeObserver = null;
   function findTree() {
-    for (const t of document.querySelectorAll(TREE_SEL)) if (!isOwnNode(t)) return t;
-    return null;
+    if (treeEl && treeEl.isConnected) return treeEl;
+    // No tree (hidden file tree, single file view): look again at most twice a second.
+    const now = performance.now();
+    if (!treeEl && now - treeMissAt < 500) return null;
+    const t = document.querySelector(TREE_SEL);
+    if (!t) treeMissAt = now;
+    if (t !== treeEl) {
+      if (treeObserver) treeObserver.disconnect();
+      treeObserver = null;
+      treeEl = t && !isOwnNode(t) ? t : null;
+      treeDirty = true;
+      if (treeSizeObserver) treeSizeObserver.disconnect();
+      treeSizeObserver = null;
+      treeVisible = null;
+      if (treeEl) {
+        treeSizeObserver = new ResizeObserver((entries) => {
+          const r = entries[entries.length - 1].contentRect;
+          const v = r.width > 0 || r.height > 0;
+          if (v !== treeVisible) {
+            treeVisible = v;
+            placeBannerNow(); // styles and layout are fresh here, so reading them is free
+          }
+        });
+        treeSizeObserver.observe(treeEl);
+        treeObserver = new MutationObserver(() => (treeDirty = true));
+        treeObserver.observe(treeEl, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['id', 'aria-expanded', 'data-tree-entry-type'],
+        });
+      }
+    }
+    return treeEl;
+  }
+
+  // One walk of the tree, redone only when the tree changed: file paths in order, the new page's
+  // directory ids, and for the classic page each file's directory rows.
+  function readTree(tree) {
+    const paths = [];
+    const dirIds = [];
+    const classicFiles = [];
+    const dirOf = (li) => {
+      const d = li.parentElement && li.parentElement.closest('li[data-tree-entry-type="directory"]');
+      return d && tree.contains(d) ? d : null;
+    };
+    for (const li of tree.querySelectorAll('li[role="treeitem"]')) {
+      const type = li.getAttribute('data-tree-entry-type');
+      if (type === 'directory') continue;
+      const p = treeItemPath(li);
+      if (type === 'file') {
+        const dirs = [];
+        for (let d = dirOf(li); d; d = dirOf(d)) dirs.push(d);
+        classicFiles.push({ path: p, dirs });
+      } else if (!p && li.hasAttribute('aria-expanded') && li.id) {
+        dirIds.push(li.id);
+      }
+      if (p) paths.push(p);
+    }
+    return { paths, dirIds, classicFiles };
   }
 
   function treeItemPath(li) {
@@ -233,7 +388,7 @@
     return out;
   }
 
-  function collectFiles() {
+  function collectFiles(tree, secs) {
     const ordered = [];
     const seen = new Set();
     const push = (p) => {
@@ -243,17 +398,30 @@
         ensureHash(p);
       }
     };
-    const tree = findTree();
-    if (tree) for (const li of tree.querySelectorAll('li[role="treeitem"]')) push(treeItemPath(li));
-
-    for (const el of document.querySelectorAll('copilot-diff-entry[data-file-path], .file[data-tagsearch-path]')) {
-      push(el.getAttribute('data-file-path') || el.getAttribute('data-tagsearch-path'));
+    if (tree) {
+      if (treeDirty) {
+        treeInfo = readTree(tree);
+        treeDirty = false;
+      }
+      for (const p of treeInfo.paths) push(p);
+    } else {
+      treeInfo = EMPTY_TREE;
     }
-    for (const section of fileSections()) {
+
+    const now = performance.now();
+    for (const section of secs) {
+      // Classic diffs carry their path.
+      const classic =
+        section.getAttribute('data-tagsearch-path') ||
+        (section.parentElement && section.parentElement.getAttribute('data-file-path'));
+      if (classic) push(classic);
       const h = sectionSha(section);
       const p = pathOf.get(h);
       if (p && shaOf.get(p) === h) push(p);
-      else for (const c of headerCandidates(section)) ensureHash(c);
+      else if (!classic && !(now - (headerTried.get(section) || -1e9) < 1000)) {
+        headerTried.set(section, now);
+        for (const c of headerCandidates(section)) ensureHash(c);
+      }
     }
     // Keep files seen earlier that are not rendered right now (single file mode, virtualized lists).
     for (const p of known) if (!seen.has(p)) ordered.push(p);
@@ -264,49 +432,75 @@
   // The element wrapping one file section, if it holds only that file and is safe to hide with it.
   function wrapperOf(section) {
     const p = section.parentElement;
+    const c = elWrapper.get(section);
+    if (c && c.parent === p) return c.wrapper;
+    const wrapper = findWrapper(section, p);
+    elWrapper.set(section, { parent: p, wrapper });
+    return wrapper;
+  }
+  function findWrapper(section, p) {
     if (!p || p === document.body || p.matches(DIFF_LIST_SEL) || p.matches('main')) return null;
     if (p.tagName === 'COPILOT-DIFF-ENTRY') return p;
-    if (p.querySelectorAll(SECTION_SEL).length !== 1) return null;
+    for (const c of p.children) if (c !== section && (c.matches(SECTION_SEL) || c.querySelector(SECTION_SEL))) return null;
     const cls = p.getAttribute('class') || '';
-    if (p.childElementCount === 1 || /diff-?entry/i.test(cls)) return p;
-    return null;
+    if (p.childElementCount !== 1 && !/diff-?entry/i.test(cls)) return null;
+    // Learn the React wrapper's class so the stylesheet can hide new wrappers before a pass runs.
+    if (!wrapperClass) wrapperClass = cls.split(/\s+/).find((k) => /diff-?entry/i.test(k)) || null;
+    return p;
   }
 
   // ---- viewed state ----
-  function viewedControl(section) {
-    const scope = wrapperOf(section) || section;
+  function findViewedEl(scope) {
     const cb = scope.querySelector('input.js-reviewed-checkbox');
-    if (cb) return { el: cb, viewed: cb.checked };
+    if (cb) return cb;
     for (const b of scope.querySelectorAll('button[aria-pressed]')) {
       const label = `${b.getAttribute('aria-label') || ''} ${b.textContent || ''}`;
-      if (/viewed/i.test(label)) return { el: b, viewed: b.getAttribute('aria-pressed') === 'true' };
+      if (/viewed/i.test(label)) return b;
     }
+    return null;
+  }
+  function viewedControl(section) {
+    const scope = wrapperOf(section) || section;
+    const now = performance.now();
+    let c = elViewed.get(section);
+    // Look again if the cached control left this file, or none was found a while ago.
+    if (!c || (c.el ? !(c.el.isConnected && scope.contains(c.el)) : now - c.at > 2000)) {
+      c = { el: findViewedEl(scope), at: now };
+      elViewed.set(section, c);
+    }
+    const e = c.el;
+    if (e) return { el: e, viewed: e.tagName === 'INPUT' ? e.checked : e.getAttribute('aria-pressed') === 'true' };
     if (section.hasAttribute('data-file-user-viewed')) return { el: null, viewed: true };
     return null;
   }
 
   // ---- styles ----
   const cssStr = (s) => '"' + s.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\a ') + '"';
+  let styleEl = null;
   function ensureStyle() {
-    let style = document.getElementById('pr-deslop-style');
+    let style = styleEl && styleEl.isConnected ? styleEl : document.getElementById('pr-deslop-style');
     if (!style) {
       style = document.createElement('style');
       style.id = 'pr-deslop-style';
       style.setAttribute(OWN, '');
       (document.head || document.documentElement).appendChild(style);
     }
-    return style;
+    return (styleEl = style);
   }
   function buildCss(testPaths, dirPaths) {
     const rules = [`[${HIDE}], [${GH_COUNTER}] { display: none !important; }`];
+    // Every selector is keyed on an id or a class, so Chrome only tries it on the matching element.
+    // (An attribute-only selector like [class*="…"] is tried on every element on every restyle.)
+    const wrapper = wrapperClass ? `.${CSS.escape(wrapperClass)}` : null;
     for (const p of testPaths) {
       const h = shaOf.get(p);
-      const sels = [`li[role="treeitem"][id=${cssStr(p)}]`, `copilot-diff-entry[data-file-path=${cssStr(p)}]`];
+      const sels = [`li#${CSS.escape(p)}`, `copilot-diff-entry[data-file-path=${cssStr(p)}]`];
       if (h) sels.push(`#diff-${h}`, `#file-tree-item-diff-${h}`);
       rules.push(`${sels.join(', ')} { display: none !important; }`);
-      if (h) rules.push(`[class*="diffEntry"]:has(> #diff-${h}) { display: none !important; }`);
+      // Hides a React wrapper the moment it is rendered, before the next pass marks it.
+      if (h && wrapper) rules.push(`${wrapper}:has(> #diff-${h}) { display: none !important; }`);
     }
-    for (const d of dirPaths) rules.push(`li[role="treeitem"][id=${cssStr(d)}] { display: none !important; }`);
+    for (const d of dirPaths) rules.push(`li#${CSS.escape(d)} { display: none !important; }`);
     return rules.join('\n');
   }
 
@@ -322,11 +516,22 @@
     } catch (e) {
       console.warn('[Degauss]', e);
     }
+    // Drop the records of our own changes; keep anything else (GitHub reacting to a click we made).
+    const own = [styleEl, bannerEl, counter.ours, placeholderEl].filter(Boolean);
+    if (handleRecords(observer.takeRecords(), own)) schedule();
   }
 
+  const testPath = (p) => {
+    let v = testCache.get(p);
+    if (v === undefined) testCache.set(p, (v = isTest(p)));
+    return v;
+  };
+
   function run() {
-    const files = collectFiles();
-    const tests = files.filter((p) => isTest(p));
+    const tree = findTree();
+    const secs = fileSections();
+    const files = collectFiles(tree, secs);
+    const tests = files.filter(testPath);
     const testSet = new Set(tests);
     const hiding = settings.enabled && !revealed;
     lastStatus = { testCount: tests.length };
@@ -334,27 +539,39 @@
     // Directories whose files are all tests.
     const hideEls = new Set();
     const dirPaths = [];
-    const tree = findTree();
     if (hiding && tree) {
-      for (const li of tree.querySelectorAll('li[role="treeitem"]')) {
-        if (li.getAttribute('data-tree-entry-type') === 'directory') {
-          const leaves = [...li.querySelectorAll('li[data-tree-entry-type="file"]')].map(treeItemPath);
-          if (leaves.length && leaves.every((p) => p && testSet.has(p))) hideEls.add(li);
-        } else if (li.hasAttribute('aria-expanded') && li.id) {
-          const prefix = li.id + '/';
-          const inside = files.filter((p) => p.startsWith(prefix));
-          if (inside.length && inside.every((p) => testSet.has(p))) dirPaths.push(li.id);
+      // Classic tree: directory rows with no non-test file under them.
+      const withFiles = new Set();
+      const withOthers = new Set();
+      for (const f of treeInfo.classicFiles) {
+        const test = f.path && testSet.has(f.path);
+        for (const d of f.dirs) {
+          withFiles.add(d);
+          if (!test) withOthers.add(d);
+        }
+      }
+      for (const d of withFiles) if (!withOthers.has(d)) hideEls.add(d);
+      // New tree: directory ids are paths; count files and tests under every directory prefix.
+      if (treeInfo.dirIds.length) {
+        const all = new Map();
+        const testsIn = new Map();
+        for (const p of files) {
+          const test = testSet.has(p);
+          for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) {
+            const d = p.slice(0, i);
+            all.set(d, (all.get(d) || 0) + 1);
+            if (test) testsIn.set(d, (testsIn.get(d) || 0) + 1);
+          }
+        }
+        for (const id of treeInfo.dirIds) {
+          const n = all.get(id);
+          if (n && n === testsIn.get(id)) dirPaths.push(id);
         }
       }
     }
 
-    const style = ensureStyle();
-    const css = buildCss(hiding ? tests : [], dirPaths);
-    if (style.textContent !== css) style.textContent = css;
-
     // Wrappers around hidden diffs, plus viewed bookkeeping.
-    const sections = fileSections();
-    for (const s of sections) {
+    for (const s of secs) {
       const h = sectionSha(s);
       const p = pathOf.get(h);
       if (!p || !testSet.has(p)) continue;
@@ -369,12 +586,24 @@
         viewedState.set(h, true); // GitHub's count moves at once; the next pass re-reads the real state
       }
     }
-    for (const el of document.querySelectorAll(`[${HIDE}]`)) if (!hideEls.has(el)) el.removeAttribute(HIDE);
-    for (const el of hideEls) if (!el.hasAttribute(HIDE)) el.setAttribute(HIDE, '');
+    for (const el of hidden) {
+      if (!hideEls.has(el)) {
+        el.removeAttribute(HIDE);
+        hidden.delete(el);
+      }
+    }
+    for (const el of hideEls) {
+      if (!el.hasAttribute(HIDE)) el.setAttribute(HIDE, '');
+      hidden.add(el);
+    }
 
-    updateBanner(tests.length, tree);
+    const style = ensureStyle();
+    const css = buildCss(hiding ? tests : [], dirPaths);
+    if (style.textContent !== css) style.textContent = css;
+
+    updateBanner(tests.length);
     updateCounter(tests, hiding);
-    updateSingleFile(sections, testSet, hiding);
+    updateSingleFile(secs, testSet, hiding);
   }
 
   // ---- summary banner ----
@@ -390,14 +619,15 @@
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const icon = (size) => globalThis.PRDeslopIcon.svg(size, document);
 
-  function updateBanner(testCount, tree) {
-    let banner = document.querySelector('.deslop-banner');
+  function updateBanner(testCount) {
+    let banner = bannerEl;
     if (!settings.enabled || testCount === 0) {
       if (banner) banner.remove();
+      bannerEl = null;
       return;
     }
     if (!banner) {
-      banner = el(
+      banner = bannerEl = el(
         'div',
         { class: 'deslop-banner', [OWN]: '', role: 'status' },
         icon(16),
@@ -413,10 +643,32 @@
     const label = revealed ? 'Hide' : 'Show';
     if (b.textContent !== label) b.textContent = label;
     if (banner.classList.contains('deslop-revealed') !== revealed) banner.classList.toggle('deslop-revealed', revealed);
+    placeBannerSoon();
+  }
 
-    const treeVisible = tree && tree.getClientRects().length > 0;
-    if (treeVisible) {
-      banner.classList.remove('deslop-floating');
+  // Placing the summary needs styles (is the tree visible, which ancestor scrolls it). Reading
+  // them in the pass would force a style recalculation of the half-loaded page every time. So the
+  // tree's visibility comes from its ResizeObserver (reported after layout), placement happens there
+  // or in the next animation frame, and it is skipped when nothing moved.
+  let placeFrame = 0;
+  let placed = { banner: null, tree: null, visible: null };
+  function placeBannerSoon() {
+    if (placeFrame) return;
+    placeFrame = requestAnimationFrame(() => {
+      placeFrame = 0;
+      placeBannerNow();
+    });
+  }
+  function placeBannerNow() {
+    const banner = bannerEl;
+    if (!banner || !page) return;
+    const tree = treeEl && treeEl.isConnected ? treeEl : null;
+    if (tree && treeVisible === null) return; // its ResizeObserver reports shortly and calls us
+    const visible = !!tree && treeVisible;
+    if (banner.isConnected && placed.banner === banner && placed.tree === tree && placed.visible === visible) return;
+    placed = { banner, tree, visible };
+    if (visible) {
+      if (banner.classList.contains('deslop-floating')) banner.classList.remove('deslop-floating');
       placeBanner(banner, tree);
     } else if (document.body) {
       banner.classList.remove('deslop-sticky');
@@ -497,35 +749,44 @@
     return { textEl, widget };
   }
 
-  function restoreCounter() {
-    for (const e of document.querySelectorAll(`[${GH_COUNTER}]`)) e.removeAttribute(GH_COUNTER);
-    for (const e of document.querySelectorAll('.deslop-counter')) e.remove();
+  function restoreCounter(everywhere = false) {
+    if (everywhere) {
+      for (const e of document.querySelectorAll(`[${GH_COUNTER}]`)) e.removeAttribute(GH_COUNTER);
+      for (const e of document.querySelectorAll('.deslop-counter')) e.remove();
+    } else {
+      if (counter.widget) counter.widget.removeAttribute(GH_COUNTER);
+      if (counter.ours) counter.ours.remove();
+    }
     if (counter.observer) counter.observer.disconnect();
     counter.observer = null;
   }
 
   function updateCounter(tests, hiding) {
     if (!hiding || !settings.replaceViewedCounter || tests.length === 0) {
-      if (counter.widget || document.querySelector('.deslop-counter')) {
+      if (counter.widget || counter.ours) {
         restoreCounter();
-        counter.widget = counter.textEl = null;
+        counter.widget = counter.textEl = counter.ours = null;
       }
       return;
     }
     if (!counter.textEl || !counter.textEl.isConnected || !counter.widget.isConnected) {
-      // Search right away when GitHub re-rendered its counter; after a search that found nothing,
-      // wait a second before walking the page again.
+      // Search right away when GitHub re-rendered its counter. After a search that found nothing,
+      // wait before walking the page again, longer each time (the signed-out page has no counter).
       const now = Date.now();
-      if (now - counter.lastMiss < 1000) {
-        setTimeout(() => schedule(), 1000);
+      const wait = counter.lastMiss + counter.missDelay - now;
+      if (wait > 0) {
+        if (!counter.retry) counter.retry = setTimeout(() => ((counter.retry = 0), schedule()), wait);
         return;
       }
       restoreCounter();
+      counter.ours = null;
       const found = document.body && findCounter();
       if (!found) {
         counter.lastMiss = now;
+        counter.missDelay = Math.min(counter.missDelay * 2, 16000);
         return;
       }
+      counter.missDelay = 1000;
       counter.textEl = found.textEl;
       counter.widget = found.widget;
       counter.observer = new MutationObserver(() => schedule());
@@ -542,7 +803,7 @@
 
     let ours = counter.widget.nextElementSibling;
     if (!ours || !ours.classList.contains('deslop-counter')) {
-      for (const e of document.querySelectorAll('.deslop-counter')) e.remove();
+      if (counter.ours) counter.ours.remove();
       ours = el(
         'span',
         { class: 'deslop-counter', [OWN]: '' },
@@ -553,6 +814,7 @@
       );
       counter.widget.insertAdjacentElement('afterend', ours);
     }
+    counter.ours = ours;
     if (!counter.widget.hasAttribute(GH_COUNTER)) counter.widget.setAttribute(GH_COUNTER, '');
     const title = `GitHub's count, including test files: ${ghViewed} / ${ghTotal} files viewed`;
     if (ours.title !== title) ours.title = title;
@@ -615,7 +877,8 @@
   );
 
   function removePlaceholder() {
-    for (const e of document.querySelectorAll('.deslop-placeholder')) e.remove();
+    if (placeholderEl) placeholderEl.remove();
+    placeholderEl = null;
   }
 
   function clickNav(dir) {
@@ -670,11 +933,11 @@
 
   function renderPlaceholder(section, path, canPrev, canNext) {
     const anchor = wrapperOf(section) || section;
-    let ph = document.querySelector('.deslop-placeholder');
+    let ph = placeholderEl;
     const sig = `${path}|${canPrev}|${canNext}`;
     if (!ph || ph.dataset.sig !== sig) {
       if (ph) ph.remove();
-      ph = el(
+      ph = placeholderEl = el(
         'div',
         { class: 'deslop-placeholder', [OWN]: '', 'data-sig': sig },
         icon(48),

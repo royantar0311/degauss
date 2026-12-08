@@ -105,6 +105,14 @@ The options page has a box to try a path against your patterns.
 - Permissions: `storage` (your settings, and which PR descriptions you collapsed) only. Nothing is
   sent anywhere.
 
+## Performance
+
+GitHub's big pull request pages are slow on their own, so the extension is built to add as little
+as possible. On a synthetic 1,000-file PR the page does *less* main-thread work with it than without
+(hidden test files skip layout). On a live 175-file PR it adds about 4%; the extension's own
+code is about 35 ms in total. Elsewhere on GitHub it doesn't watch the page at all. `bun run bench` measures this
+(see Development).
+
 GitHub changes its markup now and then. If something stops being hidden, the selectors live at the
 top of [`extension/src/content.js`](extension/src/content.js).
 
@@ -128,6 +136,12 @@ bun run test         # all the suites below
 - `bun run test:smoke`: loads the extension against a live PR on the classic page (signed out:
   [vercel/next.js#102895](https://github.com/vercel/next.js/pull/102895/files)) and checks hide, Show,
   Hide, reload and soft navigation. Writes `docs/classic-*.png`.
+
+- `bun run bench`: loads the same pages with and without the extension and compares main-thread
+  time, style recalculation, layout and the extension's own script time, from Chrome's trace. The
+  pages are a synthetic 1,000-file PR in the React page's shape (diffs loading progressively, then
+  Viewed toggles), the same page at a URL the extension ignores, and a live 175-file PR on the
+  classic page. `bun run bench:profile` shows which of the extension's functions the time goes to.
 
 Set `HEADED=1` to watch a run. The pixel CRT lives in
 [`extension/src/icon.js`](extension/src/icon.js); `scripts/make-icons.mjs` redraws the toolbar icons

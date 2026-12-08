@@ -7,16 +7,17 @@ import path from 'node:path';
 export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 export const EXTENSION = path.join(ROOT, 'extension');
 
-export async function launchWithExtension({ headless = process.env.HEADED ? false : true } = {}) {
+// extension: false launches the same browser without it (the benchmark's baseline).
+export async function launchWithExtension({ headless = process.env.HEADED ? false : true, extension = true } = {}) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-deslop-profile-'));
   const context = await chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium', // full Chromium (new headless) supports extensions; the headless shell does not
     headless,
     viewport: { width: 1400, height: 900 },
-    args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
+    args: extension ? [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`] : [],
   });
   // The extension has no service worker, so read its id from chrome.management.
-  const extensionId = await getExtensionId(context);
+  const extensionId = extension ? await getExtensionId(context) : null;
   const cleanup = async () => {
     await context.close();
     fs.rmSync(userDataDir, { recursive: true, force: true });

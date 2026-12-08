@@ -73,6 +73,7 @@
     detach();
     const samePr = info && page && info.prKey === page.prKey;
     page = info;
+    watchPage(!!page);
     if (page && !samePr) loadRemembered(page.prKey);
     if (page) schedule();
   }
@@ -95,7 +96,8 @@
     }, 80);
   }
   const isOwn = (n) => n && n.nodeType === 1 && !!(n.closest && n.closest(`[${OWN}]`));
-  new MutationObserver((muts) => {
+  // Only watch while on a pull request's Conversation / Overview tab (see checkUrl).
+  const observer = new MutationObserver((muts) => {
     if (!page) return;
     for (const m of muts) {
       if (isOwn(m.target.nodeType === 1 ? m.target : m.target.parentElement)) continue;
@@ -104,7 +106,14 @@
       schedule();
       return;
     }
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  });
+  let observing = false;
+  function watchPage(on) {
+    if (on === observing) return;
+    observing = on;
+    if (on) observer.observe(document.documentElement, { childList: true, subtree: true });
+    else observer.disconnect();
+  }
 
   // ---- finding the description ----
   const outermostMarkdown = (root) => {
