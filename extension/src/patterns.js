@@ -18,7 +18,7 @@
     // Retro collapse bar above long pull request descriptions (Conversation / Overview tab).
     descriptionAccordion: true,
     // Long descriptions start collapsed until you expand them (remembered per pull request).
-    descriptionStartCollapsed: false,
+    descriptionStartCollapsed: true,
   };
 
   function escapeRegex(s) {

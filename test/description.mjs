@@ -31,10 +31,11 @@ try {
     await page.evaluate((sel) => document.querySelector('.deslop-desc-bar').nextElementSibling === document.querySelector(sel), BODY),
     'bar sits right above the description, not above a comment'
   );
+  await waitFor(page, (sel) => document.querySelector(sel).getBoundingClientRect().height <= 141, BODY, 'a long description starts collapsed by default');
   const label = (await page.locator('.deslop-desc-toggle').innerText()).replace(/\s+/g, ' ');
-  check(/description/i.test(label) && /words/i.test(label) && /collapse/i.test(label), `bar reads "${label}"`);
-  const full = await height(page, BODY);
-  check(full > 800, `description starts expanded (${full}px)`);
+  check(/description/i.test(label) && /words/i.test(label) && /expand/i.test(label), `bar reads "${label}"`);
+  await page.click('.deslop-desc-toggle');
+  await waitFor(page, (sel) => document.querySelector(sel).getBoundingClientRect().height > 800, BODY, 'the bar expands it');
   await page.screenshot({ path: path.join(ROOT, 'docs', 'description-expanded.png') });
 
   await page.evaluate((sel) => window.scrollTo(0, document.querySelector(sel).getBoundingClientRect().top + window.scrollY + 600), BODY);
@@ -67,17 +68,17 @@ try {
   check(!(await short.$('.deslop-desc-bar')), 'short descriptions get no bar');
   await short.close();
 
-  await setSettings(context, extensionId, { descriptionStartCollapsed: true });
-  const fresh = await context.newPage();
-  await fresh.goto('https://github.com/acme/widgets/pull/8');
-  await waitFor(fresh, (sel) => !!document.querySelector('.deslop-desc-bar') && document.querySelector(sel).getBoundingClientRect().height <= 141, BODY, '"start collapsed" collapses a PR you have not touched');
-  await fresh.close();
   await page.reload();
   await waitFor(page, (sel) => !!document.querySelector('.deslop-desc-bar') && document.querySelector(sel).getBoundingClientRect().height > 800, BODY, 'a PR you expanded stays expanded');
-  await setSettings(context, extensionId, { descriptionStartCollapsed: false, descriptionAccordion: false });
+  await setSettings(context, extensionId, { descriptionStartCollapsed: false });
+  const fresh = await context.newPage();
+  await fresh.goto('https://github.com/acme/widgets/pull/8');
+  await waitFor(fresh, (sel) => !!document.querySelector('.deslop-desc-bar') && document.querySelector(sel).getBoundingClientRect().height > 800, BODY, 'with "start collapsed" off, a PR you have not touched starts expanded');
+  await fresh.close();
+  await setSettings(context, extensionId, { descriptionAccordion: false });
   await page.bringToFront();
   await waitFor(page, () => !document.querySelector('.deslop-desc-bar'), null, 'turning the option off removes the bar');
-  await setSettings(context, extensionId, { descriptionAccordion: true });
+  await setSettings(context, extensionId, { descriptionAccordion: true, descriptionStartCollapsed: true });
 
   console.log(`description: live classic page ${LIVE}`);
   const live = await context.newPage();
@@ -91,8 +92,7 @@ try {
     }),
     'bar sits right above the PR description (not a comment)'
   );
-  await live.click('.deslop-desc-toggle');
-  await waitFor(live, () => document.querySelector('[data-deslop-collapsed]')?.getBoundingClientRect().height <= 141, null, 'description collapses to a preview');
+  await waitFor(live, () => document.querySelector('[data-deslop-collapsed]')?.getBoundingClientRect().height <= 141, null, 'description starts collapsed to a preview');
   await live.evaluate(() => document.querySelector('.deslop-desc-bar').scrollIntoView({ block: 'center' }));
   await live.screenshot({ path: path.join(ROOT, 'docs', 'description-classic.png') });
 } catch (e) {

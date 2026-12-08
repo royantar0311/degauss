@@ -24,11 +24,13 @@ folder still has that name.)
   the direction you were going. If there is none in that direction you get a retro
   "Test file hidden" screen with **Show test files** and **Skip** buttons instead of a blank page.
 - **Configurable patterns** on the options page.
-- **Long PR descriptions collapse**: on the Conversation / Overview tab, a long description gets a
-  retro `▼ DESCRIPTION · 908 WORDS · COLLAPSE` bar. Collapsing leaves a short faded preview (click it
-  to expand again), and your choice is remembered for that PR. While you read deep inside an
-  expanded description, a **Collapse description** button floats in the corner, so you don't have
-  to scroll back up. Descriptions shorter than about a screenful are left alone.
+- **Long PR descriptions start collapsed**: on the Conversation / Overview tab, a long description
+  shows as a short faded preview under a retro `▶ DESCRIPTION · 908 WORDS · EXPAND` bar. Click the
+  bar or the preview to read it all; expanding or collapsing is remembered for that PR. While you
+  read deep inside an expanded description, a **Collapse description** button floats in the
+  corner, so you don't have to scroll back up. Descriptions shorter than about a screenful are left
+  alone. To have long descriptions start expanded instead, untick **Start long descriptions
+  collapsed** in the options.
 
 ![Collapsed description on the Conversation tab](docs/description-classic.png)
 
@@ -82,7 +84,7 @@ The options page has a box to try a path against your patterns.
   GitHub. In single file mode only test files GitHub has rendered can be marked.
 - **Single file mode**: skip hidden test files (default), or stop on them with a notice.
 - **Pull request description**: the collapse bar (on by default), and whether long descriptions
-  start collapsed (off by default).
+  start collapsed (on by default).
 
 ## How it works
 
