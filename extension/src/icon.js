@@ -37,29 +37,31 @@
     P: '#7c3aed', // purple
   };
 
-  // Returns an <svg> element; same-colour runs in a row become one rect.
-  function svg(size, doc) {
+  // Draws any pixel grid as an <svg> `height` px tall; same-colour runs in a row become one rect.
+  function draw(grid, colors, height, doc) {
     doc = doc || document;
     const NS = 'http://www.w3.org/2000/svg';
+    const w = grid[0].length;
+    const h = grid.length;
     const el = doc.createElementNS(NS, 'svg');
-    el.setAttribute('viewBox', '0 0 16 16');
-    el.setAttribute('width', String(size));
-    el.setAttribute('height', String(size));
+    el.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    el.setAttribute('width', String(Math.round((height * w) / h)));
+    el.setAttribute('height', String(height));
     el.setAttribute('shape-rendering', 'crispEdges');
     el.setAttribute('aria-hidden', 'true');
     el.setAttribute('class', 'deslop-icon');
-    GRID.forEach((row, y) => {
+    grid.forEach((row, y) => {
       for (let x = 0; x < row.length; ) {
         const c = row[x];
         let end = x + 1;
         while (end < row.length && row[end] === c) end++;
-        if (COLORS[c]) {
+        if (colors[c]) {
           const r = doc.createElementNS(NS, 'rect');
           r.setAttribute('x', String(x));
           r.setAttribute('y', String(y));
           r.setAttribute('width', String(end - x));
           r.setAttribute('height', '1');
-          r.setAttribute('fill', COLORS[c]);
+          r.setAttribute('fill', colors[c]);
           el.appendChild(r);
         }
         x = end;
@@ -68,5 +70,8 @@
     return el;
   }
 
-  root.PRDeslopIcon = { GRID, COLORS, svg };
+  // The CRT icon.
+  const svg = (size, doc) => draw(GRID, COLORS, size, doc);
+
+  root.PRDeslopIcon = { GRID, COLORS, svg, draw };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

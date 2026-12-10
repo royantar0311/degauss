@@ -1,11 +1,12 @@
-/* Degauss UI injected into GitHub. Our own blocks (the summary, the single-file notice and the
-   description collapse bar) are a bit retro; the viewed counter sits in GitHub's toolbar, so it
-   uses GitHub's own look. */
+/* Degauss UI injected into GitHub. Our own blocks (the summary, the single-file notice, the
+   description collapse bar and the Approve button) are a bit retro; the viewed counter sits in
+   GitHub's toolbar, so it uses GitHub's own look. */
 
 .deslop-banner,
 .deslop-placeholder,
 .deslop-desc-bar,
-.deslop-desc-float {
+.deslop-desc-float,
+.deslop-approve {
   --dz-ink: #1a1a2e;
   --dz-yellow: #ffd84d;
   --dz-pink: #ff4f9a;
@@ -336,5 +337,106 @@
   .deslop-desc-toggle:active,
   .deslop-desc-float:active {
     transform: none;
+  }
+}
+
+/* ---- One-click Approve: a pixel lightning bolt in the bottom-right corner of every PR tab ---- */
+.deslop-approve {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 168px;
+  padding: 7px 12px 7px 10px;
+  overflow: hidden;
+  font: 700 12px/16px var(--dz-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--dz-yellow);
+  background: var(--dz-ink);
+  border: 2px solid var(--dz-ink);
+  border-radius: 0;
+  box-shadow: 3px 3px 0 var(--dz-yellow);
+  cursor: pointer;
+}
+.deslop-approve:hover {
+  background: var(--dz-purple);
+  box-shadow: 3px 3px 0 var(--dz-pink);
+}
+.deslop-approve:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.deslop-approve:focus-visible {
+  outline: 2px solid var(--dz-cyan);
+  outline-offset: 2px;
+}
+.deslop-approve-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The charge bar: a fixed rainbow revealed left to right over an ink rule. */
+.deslop-approve-meter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--dz-rainbow);
+  border-top: 1px solid var(--dz-ink);
+  clip-path: inset(0 100% 0 0);
+}
+.deslop-approve[data-state="charging"] {
+  color: var(--dz-ink);
+  background: var(--dz-yellow);
+  box-shadow: 3px 3px 0 var(--dz-pink);
+}
+.deslop-approve[data-state="charging"] .deslop-approve-meter {
+  animation: deslop-charge var(--dz-charge, 1s) linear forwards;
+}
+.deslop-approve[data-state="working"] {
+  cursor: progress;
+}
+.deslop-approve[data-state="working"] .deslop-icon {
+  animation: deslop-zap 0.12s steps(2) infinite;
+}
+.deslop-approve[data-state="done"] {
+  color: var(--dz-ink);
+  background: var(--dz-green);
+  box-shadow: 3px 3px 0 var(--dz-ink);
+  cursor: default;
+}
+.deslop-approve[data-state="error"],
+.deslop-approve[data-state="info"] {
+  color: #fff;
+  background: var(--dz-pink);
+  box-shadow: 3px 3px 0 var(--dz-ink);
+}
+@keyframes deslop-charge {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes deslop-zap {
+  50% {
+    opacity: 0.25;
+  }
+}
+/* Stack the description's floating Collapse button above the Approve button. */
+html[data-deslop-approve] .deslop-desc-float {
+  bottom: 76px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deslop-approve:active {
+    transform: none;
+  }
+  .deslop-approve[data-state="working"] .deslop-icon {
+    animation: none;
   }
 }

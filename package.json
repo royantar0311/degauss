@@ -2,12 +2,13 @@
   "name": "degauss",
   "version": "0.1.0",
   "private": true,
-  "description": "Degauss: a Chrome extension that clears the noise off GitHub pull requests (hides test files, collapses long descriptions)",
+  "description": "Degauss: a Chrome extension that clears the noise off GitHub pull requests (hides test files, collapses long descriptions, one-click Approve)",
   "scripts": {
-    "test": "node test/unit.mjs && node test/fixture.mjs && node test/description.mjs && node test/smoke.mjs",
+    "test": "node test/unit.mjs && node test/fixture.mjs && node test/description.mjs && node test/approve.mjs && node test/smoke.mjs",
     "test:unit": "node test/unit.mjs",
     "test:fixture": "node test/fixture.mjs",
     "test:description": "node test/description.mjs",
+    "test:approve": "node test/approve.mjs",
     "test:smoke": "node test/smoke.mjs",
     "bench": "node bench/run.mjs",
     "bench:profile": "node bench/profile.mjs"

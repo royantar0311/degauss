@@ -11,7 +11,9 @@ Manifest V3 extension for GitHub pull requests:
 - on **Files changed** it hides test files from the file tree and the diffs, with a summary panel,
   a viewed counter that ignores tests, optional auto-mark as Viewed, and handling for GitHub's
   single file mode;
-- on the **Conversation / Overview** tab it adds a collapse bar to long PR descriptions.
+- on the **Conversation / Overview** tab it adds a collapse bar to long PR descriptions;
+- on **every PR tab** it adds a one-click Approve button (a pixel lightning bolt) that drives
+  GitHub's own review dialog.
 
 Plain JavaScript, no build step, no bundler, no framework. The folder Chrome loads is
 `extension/` (Load unpacked). The repository is `royantar0311/degauss` on GitHub, a SHA-256
@@ -24,9 +26,10 @@ repository (GitHub rejects SHA-1 pushes to it). Commit with the repo's configure
 | --- | --- |
 | `extension/manifest.json` | MV3 manifest. Permissions: `storage` only. |
 | `extension/src/patterns.js` | `globalThis.PRDeslop`: `DEFAULT_SETTINGS`, `DEFAULT_PATTERNS`, the glob matcher. Loaded first by every page. |
-| `extension/src/icon.js` | `globalThis.PRDeslopIcon`: the 16×16 pixel CRT (`GRID` + `COLORS`), drawn as inline SVG. |
+| `extension/src/icon.js` | `globalThis.PRDeslopIcon`: the 16×16 pixel CRT (`GRID` + `COLORS`) and `draw()`, which turns any pixel grid into inline SVG. |
 | `extension/src/content.js` | Test hiding on Files changed pages: stylesheet, summary banner, viewed counter, single file mode, popup messages. |
 | `extension/src/description.js` | Collapse bar for long PR descriptions. Independent of the global on/off switch. |
+| `extension/src/approve.js` | The ⚡ Approve button on every PR tab (its own `approveButton` setting; independent of the global switch). Draws the pixel bolt. |
 | `extension/src/content.css` | Everything injected into GitHub. |
 | `extension/src/popup.*`, `options.*`, `ui.css` | Toolbar popup and options page. |
 | `extension/icons/` | Toolbar icons, generated: `node scripts/make-icons.mjs` after editing `icon.js`. |
@@ -38,10 +41,11 @@ repository (GitHub rejects SHA-1 pushes to it). Commit with the repo's configure
 
 ```bash
 bun install            # Playwright, pinned
-bun run test           # unit, fixture, description, smoke (a few minutes; run it in the background)
+bun run test           # unit, fixture, description, approve, smoke (a few minutes; run it in the background)
 bun run test:unit      # glob matcher only, instant
 bun run test:fixture   # extension against test/fixtures/new-ui.html
 bun run test:description
+bun run test:approve   # Approve button against test/fixtures/review.html
 bun run test:smoke     # live github.com, classic page, signed out
 node scripts/make-icons.mjs
 bun run bench          # with vs without the extension; --runs N, --only big-pr,live-classic, --files N
@@ -63,13 +67,17 @@ headless shell can't load extensions.
 
 **Look.** Only our own blocks are retro (ink borders, hard offset shadows, rainbow stripe,
 monospace caps): the summary panel above the file tree, the single file mode "Test file hidden"
-screen, and the description bar with its floating Collapse button. Anything that sits inside
+screen, the description bar with its floating Collapse button, and the floating ⚡ Approve button
+(the Collapse button stacks above it). Anything that sits inside
 GitHub's own UI, such as the viewed counter, uses GitHub's look. The popup and options page stay
 plain and GitHub-like. This is the owner's explicit preference.
 
 **Nothing leaves the browser.** No network requests, no CDNs, no remote images or fonts, no
 analytics. Bundle assets in `extension/` instead. (A file-type icon pack was discussed and
-deferred; if it comes back, bundle a trimmed set and don't load from a CDN.)
+deferred; if it comes back, bundle a trimmed set and don't load from a CDN.) The Approve button
+fits this: it clicks GitHub's own review dialog, and GitHub's page code sends the review with its
+own CSRF token and permission checks. Don't replace that with our own requests to GitHub's
+endpoints or the REST API: that means network code and a stored token.
 
 **Two GitHub UIs.** Support both:
 
@@ -80,7 +88,13 @@ deferred; if it comes back, bundle a trimmed set and don't load from a CDN.)
   diffs are `div[role="region"][id="diff-<sha>"]` inside a `PullRequestDiffsList-module__diffEntry`
   wrapper; Viewed is a `button[aria-pressed]`. The Overview tab wraps the whole page in
   `#diff-comparison-viewer-container`, and the description is the `.markdown-body` inside the
-  `<section aria-labelledby>` whose label reads "Description".
+  `<section aria-labelledby>` whose label reads "Description". Files changed is `/pull/<n>/changes`.
+  Every PR tab has GitHub's review button in the header, `button[class*="ReviewMenuButton"]`
+  ("Submit comments"). It opens a `[role="dialog"]` around `h1#anchored-review-title` ("Finish
+  your comments") with a textarea, `input[name="reviewEvent"]` radios valued `comment`, `approve`
+  and `request changes` (disabled, with an `aria-describedby` hint, when you can't use them), and
+  Cancel plus `button[class*="SubmitReviewButton"]`. The Approve button only works on this UI;
+  signed out (classic) there's no review button, so it doesn't show.
 
 Automated tests can't sign in, so the React page is covered by the fixtures. When GitHub changes
 its markup, copy the real markup into the fixture first, make the test fail, then fix the code.
@@ -95,6 +109,10 @@ its markup, copy the real markup into the fixture first, make the test fail, the
   Don't remove or move GitHub's nodes: React re-renders them.
 - Every node we create carries `data-deslop`. The MutationObservers skip those, so a new injected
   element without it can cause an update loop.
+- The Approve button lives outside `content.js`'s bookkeeping, so it changes in ways that observer
+  never records: it is inserted or removed whole (an own root), its label is a Text node changed
+  through `.data` (no `characterData` in `OBSERVE`), and its state is `data-state`, which isn't in
+  `attributeFilter`. Don't toggle `hidden` or `disabled` on it: those are in the filter.
 - Content scripts match all of `https://github.com/*` at `document_start`, because GitHub
   navigates without page loads. Each script watches the URL (a 400 ms poll plus turbo/popstate
   events) and does nothing off its pages.
@@ -137,5 +155,8 @@ not live:
 - the single file mode Previous/Next buttons;
 - hiding the diff wrappers.
 
-The Overview description bar has been checked live. Say what you couldn't check when you hand
-work back.
+The Overview description bar has been checked live. The Approve button's review dialog markup was
+copied from the live signed-in page (2026-12-10), but the full approve (Approve radio → Submit →
+dialog closes) has only run against `test/fixtures/review.html`: the account used for checking
+can't approve the public PRs it was checked on. Say what you couldn't check when you hand work
+back.

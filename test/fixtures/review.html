@@ -1,0 +1,150 @@
+<!doctype html>
+<!--
+  Stand-in for the review flow on GitHub's signed-in React pull request pages (copied from the live
+  page, 2026-12-10): the "Submit comments" button in the PR header on every tab, and the review
+  dialog it opens. The class names and ids are GitHub's; the behaviour is a small imitation:
+
+  - the dialog renders a moment after the click (like React) and is removed when it closes;
+  - a note typed in the dialog survives closing it;
+  - Submit is disabled while "Comment" is picked and the note is empty;
+  - submitting records { event, body } in window.__reviews, then closes the dialog.
+
+  Query flags: noaccess (Approve disabled, as for an account without write access), fail (the
+  submit shows an error and the dialog stays open), draft=<text> (a note is already typed),
+  slow (the header renders 1.5 s late), noreview (no review button: signed out / can't review).
+-->
+<html lang="en" data-color-mode="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>Review fixture · Pull Request #7 · acme/widgets</title>
+    <style>
+      body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1f2328; }
+      .miniHeaderInner__PNUGO_ { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid #d1d9e0; }
+      .actions__tWsgi0 { display: flex; gap: 8px; }
+      .prc-Button-ButtonBase-9n-Xk { font: 500 12px/20px inherit; padding: 2px 10px; border: 1px solid #d1d9e0; border-radius: 6px; background: #f6f8fa; cursor: pointer; }
+      .prc-Button-ButtonBase-9n-Xk[data-variant="primary"] { color: #fff; background: #1f883d; border-color: #1a7f37; }
+      .prc-Button-ButtonBase-9n-Xk:disabled { opacity: 0.5; cursor: default; }
+      nav { display: flex; gap: 16px; padding: 8px 16px; border-bottom: 1px solid #d1d9e0; }
+      main { padding: 16px; min-height: 900px; }
+      .prc-Overlay-Overlay-jfs-T { position: fixed; top: 48px; right: 16px; width: 480px; padding: 16px; background: #fff; border: 1px solid #d1d9e0; border-radius: 12px; box-shadow: 0 8px 24px rgba(140,149,159,.3); }
+      .prc-Textarea-TextArea-snlco { width: 100%; box-sizing: border-box; min-height: 90px; }
+      .choice { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+      .caption { display: block; color: #59636e; font-size: 12px; }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+      [role="alert"]:not(:empty) { color: #d1242f; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="__primerPortalRoot__"></div>
+    <script>
+      (() => {
+        const q = new URLSearchParams(location.search);
+        const canApprove = !q.has('noaccess');
+        window.__reviews = [];
+        window.__dialogOpens = 0;
+        window.__firstFrameOpacity = [];
+        let draft = q.get('draft') || '';
+        let dialog = null;
+
+        const pr = (location.pathname.match(/\/pull\/\d+/) || ['/pull/7'])[0];
+        function mount() {
+          const app = document.getElementById('app');
+          app.innerHTML = `
+            <div class="miniHeaderInner__PNUGO_">
+              <div>#7 Widgets: add the frobnicator</div>
+              <div class="actions__tWsgi0">
+                <button type="button" class="prc-Button-ButtonBase-9n-Xk">Merge status</button>
+                ${q.has('noreview') ? '' : '<button type="button" class="prc-Button-ButtonBase-9n-Xk ReviewMenuButton__9e8CKv" data-component="Button" data-size="small" data-variant="primary">Submit comments<span class="sr-only">Comments</span></button>'}
+              </div>
+            </div>
+            <nav>
+              <a href="/acme/widgets${pr}">Overview</a>
+              <a href="/acme/widgets${pr}/commits">Commits</a>
+              <a href="/acme/widgets${pr}/checks">Checks</a>
+              <a href="/acme/widgets${pr}/changes">Files changed</a>
+            </nav>
+            <main><p>Pull request body.</p></main>`;
+          const trigger = app.querySelector('.ReviewMenuButton__9e8CKv');
+          if (trigger) trigger.addEventListener('click', () => (dialog ? close() : setTimeout(open, 30)));
+        }
+
+        function choice(value, id, label, caption, disabled, checked) {
+          return `<div class="choice">
+            <div class="prc-FormControl-ControlChoiceInputs--r3lG">
+              <input type="radio" name="reviewEvent" value="${value}" id="${id}" aria-describedby="${id}-caption"${disabled ? ' disabled' : ''}${checked ? ' checked' : ''} />
+            </div>
+            <label for="${id}">${label}<span class="caption" id="${id}-caption">${caption}</span></label>
+          </div>`;
+        }
+
+        function open() {
+          if (dialog) return;
+          window.__dialogOpens++;
+          const d = document.createElement('div');
+          d.setAttribute('role', 'dialog');
+          d.setAttribute('aria-labelledby', 'anchored-review-title');
+          d.className = 'prc-AnchoredOverlay-AnchoredOverlay-fYg9Z prc-Overlay-Overlay-jfs-T';
+          d.innerHTML = `
+            <div style="display:flex">
+              <h1 id="anchored-review-title" class="flex-1 f5 prc-Heading-Heading-MtWFE" data-component="Heading" data-variant="small" style="font-size:14px;margin:0 0 8px">Finish your comments</h1>
+            </div>
+            <div role="tablist">
+              <button type="button" role="tab" aria-selected="true" class="tabNavLink__58OJcs active__1LHN62">Write</button>
+              <button type="button" role="tab" aria-selected="false" class="tabNavLink__58OJcs">Preview</button>
+            </div>
+            <textarea class="prc-Textarea-TextArea-snlco" placeholder="Leave a comment" aria-label="Markdown value" rows="5"></textarea>
+            ${choice('comment', '_r_ii_', 'Comment', 'Submit general feedback without explicit approval.', false, true)}
+            ${choice('approve', '_r_ij_', 'Approve', canApprove ? 'Submit feedback and approve merging these changes.' : 'Only users with explicit access to this repository may approve pull requests', !canApprove, false)}
+            ${choice('request changes', '_r_ik_', 'Request changes', 'Submit feedback that must be addressed before merging.', !canApprove, false)}
+            <div role="alert" aria-live="assertive" class="flash"></div>
+            <div class="footer">
+              <button type="button" class="prc-Button-ButtonBase-9n-Xk" data-component="Button" data-variant="default">Cancel</button>
+              <button type="button" class="prc-Button-ButtonBase-9n-Xk SubmitReviewButton__a5Gw8m" data-component="Button" data-variant="primary" disabled>Submit comments <kbd>⌘ ⏎</kbd></button>
+            </div>`;
+          const note = d.querySelector('textarea');
+          const submit = d.querySelector('.SubmitReviewButton__a5Gw8m');
+          note.value = draft;
+          const event = () => d.querySelector('input[name="reviewEvent"]:checked').value;
+          const sync = () => (submit.disabled = event() === 'comment' && !note.value.trim());
+          note.addEventListener('input', sync);
+          d.addEventListener('change', sync);
+          d.querySelector('[data-variant="default"]').addEventListener('click', close);
+          submit.addEventListener('click', () => {
+            submit.disabled = true;
+            setTimeout(() => {
+              if (q.has('fail')) {
+                d.querySelector('[role="alert"]').textContent = 'Could not submit your review.';
+                submit.disabled = false;
+                return;
+              }
+              window.__reviews.push({ event: event(), body: note.value });
+              draft = '';
+              dialog = null;
+              d.remove();
+            }, 300);
+          });
+          sync();
+          document.getElementById('__primerPortalRoot__').appendChild(d);
+          dialog = d;
+          requestAnimationFrame(() => window.__firstFrameOpacity.push(getComputedStyle(d).opacity));
+          note.focus();
+        }
+
+        function close() {
+          if (!dialog) return;
+          draft = dialog.querySelector('textarea').value;
+          dialog.remove();
+          dialog = null;
+        }
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') close();
+        });
+
+        if (q.has('slow')) setTimeout(mount, 1500);
+        else mount();
+      })();
+    </script>
+  </body>
+</html>

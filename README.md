@@ -1,8 +1,8 @@
 # <img src="extension/icons/icon128.png" width="40" height="40" alt="" align="top" /> Degauss
 
 A small Chrome extension that clears the noise off GitHub pull request reviews: on a PR's
-**Files changed** page it hides test files, so you read the code first, and it collapses long PR
-descriptions.
+**Files changed** page it hides test files, so you read the code first; it collapses long PR
+descriptions; and it puts a one-click ⚡ Approve button on every tab of a PR.
 
 The name comes from the degauss button on old CRT monitors, which cleared the wobble and colour
 blotches off the screen with a satisfying *thunk*. (It started out as PR Deslop; the repository
@@ -33,6 +33,17 @@ folder still has that name.)
   collapsed** in the options.
 
 ![Collapsed description on the Conversation tab](docs/description-classic.png)
+
+- **One-click Approve**: a retro lightning-bolt `⚡ APPROVE` button sits in the bottom-right corner
+  of every tab of a PR (Overview, Commits, Checks, Files changed), instead of GitHub's three clicks
+  (Submit comments → Approve → Submit). A click charges it for a second: a rainbow bar fills up and
+  the button reads `CANCEL`, in case you didn't mean it. Then it approves with no comment and turns
+  green: `APPROVED`. It works GitHub's own review box behind the scenes, so GitHub's rules apply:
+  if you can't approve (your own PR, no write access) it says `CAN'T APPROVE`, and hovering shows
+  GitHub's reason. If you've typed a note in the review box, it selects Approve and leaves the box
+  open for you to read and submit (`CHECK NOTE`). Signed in, on GitHub's new PR pages only.
+
+  ![Approve button](docs/approve-idle.png) ![Charging, click to cancel](docs/approve-charging.png) ![Approved](docs/approve-done.png)
 
 Works on both GitHub pages: the classic server-rendered one and the new React one (signed in), on
 `/pull/<n>/files` and `/pull/<n>/changes`, including commit ranges (`/files/<sha>..<sha>`), and
@@ -85,6 +96,7 @@ The options page has a box to try a path against your patterns.
 - **Single file mode**: skip hidden test files (default), or stop on them with a notice.
 - **Pull request description**: the collapse bar (on by default), and whether long descriptions
   start collapsed (on by default).
+- **One-click Approve button**: on by default.
 
 ## How it works
 
@@ -102,8 +114,13 @@ The options page has a box to try a path against your patterns.
   `.markdown-body` inside the `<section>` labelled "Description"; on the classic page,
   `[id^="pullrequest-"] .js-comment-body`; else the first top-level `.markdown-body` outside file
   diffs. It inserts itself right above it.
-- Permissions: `storage` (your settings, and which PR descriptions you collapsed) only. Nothing is
-  sent anywhere.
+- The Approve button finds GitHub's review button in the PR header (`button[class*="ReviewMenuButton"]`)
+  a few times after each navigation, and only shows when it's there. On click it opens GitHub's
+  review dialog hidden (a short-lived `MutationObserver` sets `opacity: 0` before the dialog
+  paints), picks the `Approve` radio and clicks GitHub's Submit button, then waits for the dialog
+  to close. If anything doesn't go to plan it shows the dialog so you can see where it stopped.
+- Permissions: `storage` (your settings, and which PR descriptions you collapsed) only. Degauss
+  sends nothing anywhere itself; an approval goes through GitHub's own page code.
 
 ## Performance
 

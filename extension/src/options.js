@@ -9,6 +9,7 @@ function fill(s) {
   $('autoMarkViewed').checked = !!s.autoMarkViewed;
   $('descriptionAccordion').checked = !!s.descriptionAccordion;
   $('descriptionStartCollapsed').checked = !!s.descriptionStartCollapsed;
+  $('approveButton').checked = !!s.approveButton;
   for (const r of document.querySelectorAll('input[name="singleFileMode"]')) r.checked = r.value === s.singleFileMode;
   updateTester();
 }
@@ -22,6 +23,7 @@ function read() {
     autoMarkViewed: $('autoMarkViewed').checked,
     descriptionAccordion: $('descriptionAccordion').checked,
     descriptionStartCollapsed: $('descriptionStartCollapsed').checked,
+    approveButton: $('approveButton').checked,
     singleFileMode: mode ? mode.value : DEFAULT_SETTINGS.singleFileMode,
   };
 }

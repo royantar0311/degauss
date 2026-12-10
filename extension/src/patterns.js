@@ -19,6 +19,8 @@
     descriptionAccordion: true,
     // Long descriptions start collapsed until you expand them (remembered per pull request).
     descriptionStartCollapsed: true,
+    // Retro one-click Approve button (a lightning bolt) on every tab of a pull request.
+    approveButton: true,
   };
 
   function escapeRegex(s) {

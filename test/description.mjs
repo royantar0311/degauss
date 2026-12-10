@@ -40,6 +40,15 @@ try {
 
   await page.evaluate((sel) => window.scrollTo(0, document.querySelector(sel).getBoundingClientRect().top + window.scrollY + 600), BODY);
   await waitFor(page, () => document.querySelector('.deslop-desc-float') && !document.querySelector('.deslop-desc-float').hidden, null, 'floating Collapse button shows while reading deep in the description');
+  await waitFor(page, () => !!document.querySelector('.deslop-approve'), null, 'the Approve button is in the corner too');
+  check(
+    await page.evaluate(() => {
+      const a = document.querySelector('.deslop-desc-float').getBoundingClientRect();
+      const b = document.querySelector('.deslop-approve').getBoundingClientRect();
+      return a.bottom + 8 <= b.top;
+    }),
+    'the Collapse button sits above the Approve button'
+  );
   await page.screenshot({ path: path.join(ROOT, 'docs', 'description-floating.png') });
   await page.click('.deslop-desc-float');
   await waitFor(page, (sel) => document.querySelector(sel).getBoundingClientRect().height <= 141, BODY, 'floating button collapses it to a preview');
