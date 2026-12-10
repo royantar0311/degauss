@@ -46,6 +46,7 @@
   const pathOf = new Map(); // sha256 hex -> path (also holds hashes of header text candidates)
   const hashing = new Set();
   let known = []; // file paths in display order
+  let onPage = new Set(); // paths GitHub shows right now: rows in the tree, rendered diffs
   let viewedState = new Map(); // sha -> boolean, last seen viewed state
   let autoMarked = new Set();
   let lastShownSha = null;
@@ -75,6 +76,7 @@
 
   function resetPageState() {
     known = [];
+    onPage = new Set();
     viewedState = new Map();
     autoMarked = new Set();
     lastShownSha = null;
@@ -423,10 +425,24 @@
         for (const c of headerCandidates(section)) ensureHash(c);
       }
     }
+    onPage = seen;
     // Keep files seen earlier that are not rendered right now (single file mode, virtualized lists).
     for (const p of known) if (!seen.has(p)) ordered.push(p);
     known = ordered;
     return known;
+  }
+
+  // Whether GitHub itself shows a file right now. GitHub's filter menu (Viewed files, file
+  // extensions) takes filtered files out of both the tree and the diff list; a collapsed folder
+  // takes its rows out of the tree too, but those files are still on show. So: a file counts if its
+  // row or its diff is on the page, or the nearest folder above it in the tree is collapsed.
+  function shownByGitHub(p) {
+    if (onPage.has(p)) return true;
+    for (let i = p.lastIndexOf('/'); i > 0; i = p.lastIndexOf('/', i - 1)) {
+      const d = document.getElementById(p.slice(0, i));
+      if (d && d.getAttribute('role') === 'treeitem') return d.getAttribute('aria-expanded') === 'false';
+    }
+    return false;
   }
 
   // The element wrapping one file section, if it holds only that file and is safe to hide with it.
@@ -533,8 +549,13 @@
     const files = collectFiles(tree, secs);
     const tests = files.filter(testPath);
     const testSet = new Set(tests);
+    // Only the tests GitHub is still showing are Degauss's to hide, count and offer to Show; ones
+    // GitHub's own filters took off the page are left out (but stay in the stylesheet, so they come
+    // back already hidden). Without a tree there is nothing to tell them apart by.
+    const shown = tree ? files.filter(shownByGitHub) : files;
+    const ownTests = shown === files ? tests : shown.filter(testPath);
     const hiding = settings.enabled && !revealed;
-    lastStatus = { testCount: tests.length };
+    lastStatus = { testCount: ownTests.length };
 
     // Directories whose files are all tests.
     const hideEls = new Set();
@@ -555,7 +576,7 @@
       if (treeInfo.dirIds.length) {
         const all = new Map();
         const testsIn = new Map();
-        for (const p of files) {
+        for (const p of shown) {
           const test = testSet.has(p);
           for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) {
             const d = p.slice(0, i);
@@ -601,8 +622,8 @@
     const css = buildCss(hiding ? tests : [], dirPaths);
     if (style.textContent !== css) style.textContent = css;
 
-    updateBanner(tests.length);
-    updateCounter(tests, hiding);
+    updateBanner(ownTests.length);
+    updateCounter(tests, ownTests.length, hiding);
     updateSingleFile(secs, testSet, hiding);
   }
 
@@ -761,8 +782,10 @@
     counter.observer = null;
   }
 
-  function updateCounter(tests, hiding) {
-    if (!hiding || !settings.replaceViewedCounter || tests.length === 0) {
+  // `tests` is every test file seen on this page (GitHub's count includes them all); `ownCount` is
+  // how many Degauss is hiding itself. With none of its own to hide, GitHub's counter stays.
+  function updateCounter(tests, ownCount, hiding) {
+    if (!hiding || !settings.replaceViewedCounter || ownCount === 0) {
       if (counter.widget || counter.ours) {
         restoreCounter();
         counter.widget = counter.textEl = counter.ours = null;
@@ -821,7 +844,7 @@
     const text = `${viewed} / ${total} files viewed`;
     const t = ours.querySelector('.deslop-counter-text');
     if (t.textContent !== text) t.textContent = text;
-    const extra = `${plural(tests.length, 'test')} hidden`;
+    const extra = `${plural(ownCount, 'test')} hidden`;
     const x = ours.querySelector('.deslop-counter-tests');
     if (x.textContent !== extra) x.textContent = extra;
     const width = `${total ? Math.round((viewed / total) * 100) : 100}%`;

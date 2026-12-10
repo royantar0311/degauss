@@ -11,6 +11,11 @@
       ViewedFileProgress container followed by an .sr-only "X of Y files viewed".
       Every state change re-renders with fresh nodes, like React replacing subtrees.
       Query params: ?single=1 single file mode (Previous/Next file buttons), ?notree=1 no file tree.
+      GitHub's own filters (checked live, Dec 2026): unticking "Viewed files" or a file extension
+      in the tree's filter menu drops those files from both the tree and the diff list (and writes
+      ?show-viewed-files=false / ?file-filters[]=.ts to the URL), while GitHub's viewed counter keeps
+      counting every file. Collapsing a folder drops its rows from the tree but not its diffs.
+      window.__fixture.filter({ showViewed, exts }) and .toggleDir(path) do the same here.
     -->
     <style>
       body { font: 14px -apple-system, sans-serif; margin: 0; }
@@ -46,8 +51,40 @@
         { path: 'src/app.test.ts' },
         { path: 'src/app.ts', oldPath: 'src/main.ts' },
       ];
-      const state = { current: 0, onFiles: true };
-      window.__fixture = { files, state, render: () => render() };
+      const state = {
+        current: 0,
+        onFiles: true,
+        showViewed: params.get('show-viewed-files') !== 'false',
+        exts: params.getAll('file-filters[]').length ? params.getAll('file-filters[]') : null,
+        collapsed: new Set(),
+      };
+      const ext = (p) => (p.match(/\.[^./]+$/) || [''])[0];
+      // The files GitHub's filters let through.
+      const visible = () => files.filter((f) => (state.showViewed || !f.viewed) && (!state.exts || state.exts.includes(ext(f.path))));
+      function syncUrl() {
+        const q = new URLSearchParams(location.search);
+        q.delete('show-viewed-files');
+        q.delete('file-filters[]');
+        if (!state.showViewed) q.set('show-viewed-files', 'false');
+        for (const e of state.exts || []) q.append('file-filters[]', e);
+        const s = q.toString();
+        history.replaceState(history.state, '', location.pathname + (s ? `?${s}` : ''));
+      }
+      window.__fixture = {
+        files,
+        state,
+        render: () => render(),
+        filter(opts) {
+          Object.assign(state, opts);
+          syncUrl();
+          render();
+        },
+        toggleDir(path) {
+          if (state.collapsed.has(path)) state.collapsed.delete(path);
+          else state.collapsed.add(path);
+          render();
+        },
+      };
 
       async function sha(s) {
         const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -65,7 +102,7 @@
 
       function buildTree() {
         const root = { children: new Map() };
-        for (const f of files) {
+        for (const f of visible()) {
           const parts = f.path.split('/');
           let node = root;
           parts.forEach((part, i) => {
@@ -79,9 +116,11 @@
             return h('li', { role: 'treeitem', id: node.path, 'aria-level': level },
               h('div', { class: 'TreeView-item-content' }, h('a', { href: `#diff-${node.file.sha}` }, node.path.split('/').pop())));
           }
-          return h('li', { role: 'treeitem', id: node.path, 'aria-level': level, 'aria-expanded': 'true' },
+          // A collapsed folder renders no rows for what is inside it, like Primer's TreeView.
+          const open = !state.collapsed.has(node.path);
+          return h('li', { role: 'treeitem', id: node.path, 'aria-level': level, 'aria-expanded': open ? 'true' : 'false' },
             h('div', { class: 'TreeView-item-content' }, node.path.split('/').pop() + '/'),
-            h('ul', { role: 'group' }, ...[...node.children.values()].map((c) => renderNode(c, level + 1))));
+            open ? h('ul', { role: 'group' }, ...[...node.children.values()].map((c) => renderNode(c, level + 1))) : '');
         };
         return h('ul', { role: 'tree', 'aria-label': 'File Tree' }, ...[...root.children.values()].map((c) => renderNode(c, 1)));
       }
@@ -125,7 +164,7 @@
           app.append(h('main', { class: 'main' }, 'Conversation tab'));
           return;
         }
-        const shown = SINGLE ? [files[state.current]] : files;
+        const shown = SINGLE ? [files[state.current]] : visible();
         app.append(
           h('div', { class: 'layout' },
             NOTREE ? '' : h('nav', { class: 'sidebar' }, h('input', { type: 'text', placeholder: 'Filter files…', 'aria-label': 'Filter files' }), h('div', { class: 'tree-scroll' }, buildTree())),

@@ -238,6 +238,50 @@ try {
   await waitFor(single, () => !document.querySelector('.deslop-placeholder'), null, 'Show from the placeholder reveals the file');
   check(await shown(single, 'src/utils/__tests__/format.spec.tsx'), 'test diff visible after Show');
   await setSettings(context, extensionId, { singleFileMode: 'skip' });
+
+  // ---------------- GitHub's own filters ----------------
+  // Degauss only counts (and offers to Show) test files it is hiding itself, not ones GitHub's
+  // filter menu already took off the page.
+  console.log('fixture: test files GitHub itself filters out');
+  const gh = await context.newPage();
+  await gh.goto(BASE, { waitUntil: 'domcontentloaded' });
+  const bannerSays = (re, message) =>
+    waitFor(gh, (src) => new RegExp(src, 'i').test(document.querySelector('.deslop-banner')?.textContent || ''), re.source, message);
+  await bannerSays(/3 test files hidden/, '3 test files hidden to start');
+  await waitFor(gh, () => /1 \/ 3 files viewed · 3 tests hidden/i.test(document.querySelector('.deslop-counter')?.textContent || ''), null, 'counter: 1 / 3 files viewed · 3 tests hidden');
+  // A test viewed earlier, then "Viewed files" unticked in GitHub's filter menu.
+  await gh.evaluate(() => {
+    window.__fixture.files.find((f) => f.path === 'src/components/Button.test.tsx').viewed = true;
+    window.__fixture.render();
+  });
+  await gh.waitForTimeout(600);
+  await gh.evaluate(() => window.__fixture.filter({ showViewed: false }));
+  await bannerSays(/2 test files hidden/, 'Viewed files unticked: the viewed test GitHub hides is not counted');
+  await waitFor(gh, () => /1 \/ 3 files viewed · 2 tests hidden/i.test(document.querySelector('.deslop-counter')?.textContent || ''), null, 'counter still counts non-test files right: 1 / 3 · 2 tests hidden');
+  await gh.evaluate(() => window.__fixture.filter({ exts: ['.ts'] }));
+  await bannerSays(/1 test file hidden/, 'only .ts files shown by GitHub: 1 test file hidden');
+  check(!(await shown(gh, 'src/app.test.ts')) && (await shown(gh, 'src/app.ts')), 'the .ts test is still hidden, the .ts code shown');
+  await gh.evaluate(() => {
+    for (const f of window.__fixture.files) if (/\.(test|spec)\./.test(f.path)) f.viewed = true;
+    window.__fixture.filter({ exts: null });
+  });
+  await waitFor(gh, () => !document.querySelector('.deslop-banner'), null, 'every test viewed and filtered out by GitHub: no summary, nothing to Show');
+  await waitFor(gh, () => !document.querySelector('.deslop-counter'), null, "and GitHub's own counter is back");
+  check(!(await ghCounterHidden(gh)), "GitHub's counter is visible");
+  await gh.evaluate(() => window.__fixture.filter({ showViewed: true }));
+  check(!(await shown(gh, TESTS[0])), 'Viewed files ticked again: the tests come back already hidden');
+  await bannerSays(/3 test files hidden/, 'and are counted again');
+  await gh.close();
+
+  console.log('fixture: a collapsed folder still counts its hidden tests');
+  const fold = await context.newPage();
+  await fold.goto(`${BASE}?single=1`, { waitUntil: 'domcontentloaded' });
+  await waitFor(fold, () => window.__fixture?.state.current === 1 && /3 test files hidden/i.test(document.querySelector('.deslop-banner')?.textContent || ''), null, 'single file mode on Button.tsx, 3 tests hidden');
+  await fold.evaluate(() => window.__fixture.toggleDir('src/components'));
+  check(!(await fold.evaluate(() => !!document.getElementById('src/components/Button.test.tsx'))), 'src/components collapsed: its rows are gone from the tree');
+  await fold.waitForTimeout(600);
+  check(/3 test files hidden/i.test(await fold.evaluate(() => document.querySelector('.deslop-banner')?.textContent || '')), 'still 3 test files hidden');
+  await fold.close();
 } catch (e) {
   failed = true;
   console.error(`  ✗ ${e.message}`);

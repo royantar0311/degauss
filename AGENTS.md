@@ -95,6 +95,16 @@ endpoints or the REST API: that means network code and a stored token.
   and `request changes` (disabled, with an `aria-describedby` hint, when you can't use them), and
   Cancel plus `button[class*="SubmitReviewButton"]`. The Approve button only works on this UI;
   signed out (classic) there's no review button, so it doesn't show.
+- GitHub's own file filter (the button next to "Filter files…" on the new page) has a checkbox per
+  file extension and **Viewed files**. Unticking one takes those files out of both the tree and the
+  diff list and writes `?file-filters[]=.ts` / `?show-viewed-files=false` to the URL (the path
+  doesn't change, so page state isn't reset); GitHub's "X / Y viewed" keeps counting every file.
+  Collapsing a folder takes its rows out of the tree too (Primer's TreeView doesn't render a
+  collapsed folder's children), but not its diffs. So "not in the tree" alone doesn't mean
+  filtered: `shownByGitHub()` also accepts a file whose diff is rendered or whose nearest folder
+  row is collapsed. The summary, the popup's count and the counter's `· N tests hidden` count only
+  tests GitHub still shows; the stylesheet keeps rules for every test seen, so filtered tests come
+  back already hidden.
 
 Automated tests can't sign in, so the React page is covered by the fixtures. When GitHub changes
 its markup, copy the real markup into the fixture first, make the test fail, then fix the code.

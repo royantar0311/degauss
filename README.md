@@ -14,11 +14,15 @@ folder still has that name.)
   and from the diffs.
 - **A summary above the file tree**: a small retro panel with a pixel CRT, `3 TEST FILES HIDDEN`
   and a **Show** button. It stays put while the file list scrolls. **Show** brings the tests back
-  for this PR in this tab (it survives a reload); **Hide** puts them away again.
+  for this PR in this tab (it survives a reload); **Hide** puts them away again. It only counts the
+  tests Degauss is hiding itself: a test that GitHub's own filter menu has already taken off the
+  page (**Viewed files** unticked, or its file extension unticked) isn't counted, and once nothing
+  is left for Degauss to hide the panel goes away.
 - **Toolbar popup**: the same Show/Hide for the current page, plus a global on/off switch.
 - **Viewed counter**: GitHub's `X / Y files viewed` can't reach 100% while tests are hidden, so it is
   replaced with one that counts only the files you can see, plus `· N tests hidden`. Hover it for
-  GitHub's own numbers. Hidden test files are not marked Viewed on GitHub unless you turn that on.
+  GitHub's own numbers. When GitHub's filters have already hidden every test, GitHub's own counter
+  is left as it is. Hidden test files are not marked Viewed on GitHub unless you turn that on.
 - **Single file mode** (GitHub's new Files changed page shows one file at a time on big PRs, with
   Previous/Next file buttons): landing on a hidden test file skips on to the next non-test file in
   the direction you were going. If there is none in that direction you get a retro
